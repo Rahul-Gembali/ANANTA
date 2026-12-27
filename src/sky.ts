@@ -60,7 +60,8 @@ export function sky(scene: T.Scene, software = false) {
     ctx.fillRect(774, 60, 63, 139);
   });
   const env = tex(
-    canvas(512, 256, (ctx) => {
+    canvas(1024, 512, (ctx) => {
+      ctx.scale(2, 2);
       ctx.drawImage(reflection, 0, 0, 512, 256);
       ctx.drawImage(
         img("kloofendal_48d_partly_cloudy_puresky"),
@@ -92,6 +93,7 @@ export function sky(scene: T.Scene, software = false) {
       o.shadows,
       o.exposure,
       o.bloom,
+      o.quality,
     ].join();
     if (sig === prev) return { night, light };
     prev = sig;
@@ -237,16 +239,17 @@ export function sky(scene: T.Scene, software = false) {
     ctx.fillRect(0, 529, 3072, 495);
     map.needsUpdate = true;
     fog.color.copy(pal[2]).lerp(pal[1], 0.46);
-    fog.density = garage
-      ? 0.002
-      : (o.weather === "Fog"
-          ? 0.018
-          : o.weather === "Storm"
-            ? 0.008
-            : rainy
-              ? 0.005
-              : 0.0031) +
-        o.fog * 0.00018;
+    fog.density =
+      (o.weather === "Fog"
+        ? 0.0135
+        : o.weather === "Storm"
+          ? 0.008
+          : rainy
+            ? 0.005
+            : garage
+              ? 0.0036
+              : 0.0041) +
+      o.fog * 0.00015;
     const e = o.exposure * 0.01;
     sun.color.copy(night ? C("#acccff") : pal[3]).lerp(pal[2], 0.29);
     sun.intensity = (rainy ? 0.98 : night ? 0.38 : 3.26) * e;
@@ -254,9 +257,14 @@ export function sky(scene: T.Scene, software = false) {
     ambient.groundColor.set(night ? 0x43466a : 0xd0af9a);
     ambient.intensity = (night ? 0.59 : rainy ? 1.36 : 1.55) * e;
     scene.environmentIntensity =
-      (night ? 0.28 : rainy ? 0.61 : 0.95) * (o.reflect ? 1 : 0.17) * e;
+      (night ? 0.35 : rainy ? 0.78 : 1.16) * (o.reflect ? 1 : 0.17) * e;
     sun.castShadow = o.shadows && !night && !rainy;
-    sun.shadow.mapSize.set(1024, 1024);
+    const resolution = ["Ultra", "High"].includes(o.quality) ? 2048 : 1024;
+    if (sun.shadow.mapSize.x !== resolution) {
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+      sun.shadow.mapSize.set(resolution, resolution);
+    }
     Object.assign(sun.shadow.camera, {
       left: -27,
       right: 27,

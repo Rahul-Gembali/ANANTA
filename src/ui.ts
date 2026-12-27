@@ -225,9 +225,10 @@ export function interfaceFor(o: typeof defaults) {
         row("Precipitation", "weatherIntensity") +
         row("Wind", "wind") +
         row("Road wetness", "wetness") +
-        row("Extra mist", "fog") +
+        row("Mist density", "fog") +
         row("Road grip follows weather", "grip") +
         b("sunrise", "Golden morning") +
+        b("mist", "Misty dawn") +
         b("sunset", "Coastal sunset") +
         b("rain", "Midnight rain") +
         b("close", "Apply", "primary");
@@ -259,7 +260,8 @@ export function interfaceFor(o: typeof defaults) {
         row("Coastal reflections", "planar") +
         row("Leaf translucency", "transmission") +
         row("Water caustics", "caustics") +
-        row("Reflections", "reflect") +
+        row("Paint reflections", "reflect") +
+        "<p>High and Ultra reflect nearby buildings and traffic in the car. Ultra supports up to 8.4 megapixels.</p>" +
         row("Sun glow", "bloom") +
         row("Exposure", "exposure", null, 55, 145) +
         "<h4>Sound</h4>" +
@@ -272,7 +274,7 @@ export function interfaceFor(o: typeof defaults) {
         b("save", "Save current preset") +
         b("restore", "Load saved preset") +
         b("default", "Reset preferences") +
-        `<h4>Asset credits</h4><p>Vayu GT adapts <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept" target="_blank" rel="noopener">Car Concept</a> by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Simplified body with replacement materials and wheels. Scenery uses Poly Haven assets. <a href="https://github.com/Rahul-Gembali/ananta-arcade/blob/main/ASSETS.md" target="_blank" rel="noopener">Full credits</a></p>` +
+        `<h4>Asset credits</h4><p>Vayu GT adapts <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept" target="_blank" rel="noopener">Car Concept</a> by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Simplified body with replacement materials and wheels. Six traffic models come from Mint. Scenery uses Poly Haven assets. <a href="https://github.com/Rahul-Gembali/ananta-arcade/blob/main/ASSETS.md" target="_blank" rel="noopener">Full credits</a></p>` +
         b("close", "Done", "primary");
     if (page === "keys")
       html +=

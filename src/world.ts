@@ -21,6 +21,7 @@ import { Road, random, noise, nearest, biome, clamp, mix } from "./drive.ts";
 type P = [number, number, number];
 // @world/batch — static geometry shares vertex colours within each stream section
 class Batch {
+  glass: Batch;
   rocky: Batch;
   stone: Batch;
   plants: number[][] = [];
@@ -274,27 +275,29 @@ function cityCell(group, b: Batch, lit: Batch, i, j) {
       }
       const H = 11 + Math.floor(r() * 10) * 4,
         glass = r() > 0.52;
-      b.box(
-        x,
-        H * 0.5,
-        z,
-        29,
-        H,
-        29,
-        glass ? 0x486983 : [0xce9670, 0xc0744f, 0xffd799][k % 3],
-      );
-      b.box(x, H, z, 30, 0.56, 30, 0xf2cea2);
-      b.box(x, H + 0.89, z, 15, 2, 15, 0x747373);
-      for (let d of [-1, 1])
-        for (let h = 2; h < H - 1; h += 4) {
-          let material = r() < 0.22 ? lit : b,
-            clr = material === lit ? 0xffd997 : glass ? 0x233c52 : 0x384356;
-          material.box(x, h, z + d * 14.56, 27, 1.92, 0.16, clr);
-          material.box(x + d * 14.56, h, z, 0.16, 1.92, 27, clr);
+      // Set the curtain wall behind structural fins and projecting floor slabs.
+      const face = glass ? 0xb8c6cb : [0xd18d5b, 0xd57649, 0xffd399][k % 3];
+      b.stone.box(x, H / 2, z, 27, H, 27, glass ? 0x989aab : 0xffd5ab);
+      b.box(x, H, z, 30, 0.66, 30, face);
+      b.box(x, H + 1.1, z, 13, 2.3, 14, 0x747373);
+      b.geo(rodGeo, x + 6, H + 1.67, z + 6, 1.84, 3.25, 1.84, 0x363d46);
+      for (let h = 2; h < H; h += 4) {
+        b.box(x, h + 1.42, z, 29.9, 0.36, 29.9, face);
+        b.box(x, h + 1.09, z, 29.24, 0.28, 29.24, 0x684c41);
+        for (let sign of [-1, 1]) {
+          const wall = r() < 0.16 ? lit : b.glass;
+          const tint = wall === lit ? 0xf7be7b : glass ? 0x5e8199 : 0x394555;
+          wall.box(x, h - 0.2, z + sign * 13.6, 27, 2.52, 0.17, tint);
+          wall.box(x + sign * 13.6, h - 0.2, z, 0.17, 2.52, 27, tint);
+          if (!glass && h > 2) {
+            b.box(x, h - 0.64, z + sign * 14.76, 27, 0.55, 0.17, face);
+            b.box(x + sign * 14.76, h - 0.64, z, 0.17, 0.55, 27, face);
+          }
         }
-      for (let d = -12; d < 13; d += 5) {
-        b.box(x + d, H / 2, z, 0.52, H, 29.5, 0xdfba91);
-        b.box(x, H / 2, z + d, 29.5, H, 0.52, 0xdfba91);
+      }
+      for (let d = -13.5; d <= 13.5; d += 3.375) {
+        b.box(x + d, H / 2, z, 0.34, H, 29.2, face);
+        b.box(x, H / 2, z + d, 29.2, H, 0.34, face);
       }
     }
   for (let d = 18; d < 104; d += 17) {
@@ -353,6 +356,13 @@ export function world(scene: T.Scene) {
   winter.userData.unit = 8;
   dunes.userData.unit = 12;
   soil.userData.unit = 16;
+  const glass = new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.16,
+    metalness: 0.62,
+    side: T.DoubleSide,
+  });
+  glass.userData.keep = true;
   const plain = new T.MeshLambertMaterial({
       vertexColors: true,
       side: T.DoubleSide,
@@ -394,6 +404,7 @@ export function world(scene: T.Scene) {
       b = new Batch(),
       lit = new Batch(),
       ground = new Batch();
+    b.glass = new Batch();
     b.stone = new Batch();
     b.soil = new Batch();
     b.rocky = new Batch();
@@ -799,6 +810,7 @@ export function world(scene: T.Scene) {
         }
     }
     groves.plant(group, b.plants);
+    b.glass.build(group, glass, false);
     b.stone.build(group, stone);
     b.rocky.build(group, rock);
     const surface = biome(s0, road.id, road.seed);

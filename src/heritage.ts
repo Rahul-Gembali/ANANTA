@@ -1,9 +1,11 @@
 import { T, V, canvas, tex, place, basic, shape, rodGeo, boxGeo } from "./mesh";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { img, surface } from "./assets";
 import { rand, random } from "./drive.ts";
 // @city/art — original ornament and streets inspired by Jaipur's walled city
 const ochre = 0xc15e39,
   ivory = 0xffdda7;
+const spice = new T.ConeGeometry(1, 1, 10);
 const shops = [
   ["गुलाब चाय", "GULAB CHAI", "#862d1b"],
   ["रंग महल", "RANG MAHAL  •  TEXTILES", "#0f595b"],
@@ -131,13 +133,157 @@ function panel(group, mat, x, y, z, w, h, angle = 0) {
   p.receiveShadow = true;
   return p;
 }
+// Build a scalloped void through the masonry. The reveal runs all the way back
+// to a separate window so oblique views show both side walls and a deep sill.
+function haveli(b, lit, side, x, z, id) {
+  const X = (d) => x - side * d;
+  const sand = [0xe5a271, 0xdf845f, 0xe99c76][id % 3];
+  const warm = [0xffdea2, 0xffefd3, 0xffc995][id % 3];
+  const block = (offset, y, d, w, h, depth, c) =>
+    b.box(X(d), y, z + offset, depth, h, w, c);
+  const stone = (offset, y, d, w, h, depth, c) =>
+    b.stone.box(X(d), y, z + offset, depth, h, w, c);
+  const pt = (offset, y, d) => [X(d), y, z + offset];
+  // Main wall behind the arcades, and projecting ground-floor plinth.
+  stone(0, 6.42, -2.89, 13.98, 12.48, 4.18, 0xffd6bd);
+  block(0, 0.235, 0.58, 13.92, 0.12, 2.81, 0x946044);
+  for (let bay = 0; bay < 4; bay++) {
+    const u = bay * 3.5 - 5.25;
+    // Open shop entrances framed by sandstone pillars, steps and interior shelves.
+    block(u, 1.69, -0.76, 3.26, 2.91, 0.12, 0x281e24);
+    for (let k = 0; k < 3; k++) {
+      block(u, 0.68 + k * 0.64, -0.38, 2.98, 0.075, 0.64, 0x84482e);
+      for (let m = -2; m <= 2; m++) {
+        const color = [
+          0xd8582a, 0xffac3e, 0x498e84, 0xb03645, 0xf7dcab, 0x606493,
+        ][(id + bay + 2 * k + m + 6) % 6];
+        block(
+          u + m * 0.54,
+          0.9 + k * 0.64,
+          -0.39,
+          0.49,
+          0.27 + rand(k * 11 + m + id) * 0.21,
+          0.42,
+          color,
+        );
+      }
+    }
+    for (let f = 0; f < 2; f++) {
+      const floor = 4.34 + f * 3.97;
+      const depth = 0.38 + ((id + f + bay) % 3) * 0.11;
+      const arch = (v) =>
+        floor +
+        2.26 +
+        1.13 * Math.sqrt(Math.max(0, 1 - v * v)) +
+        0.095 * Math.cos(6 * Math.acos(v));
+      const P = (v, h, d) => pt(u + 1.25 * v, h, d);
+      // Shadow pocket, recessed reflective panes, divided lights.
+      block(u, floor + 1.97, -0.73, 3.5, 3.93, 0.14, 0x472722);
+      const glowing = (bay + id + f * 3) % 5 === 0;
+      const pane = glowing ? lit : b.glass;
+      pane.box(
+        X(-0.61),
+        floor + 1.95,
+        z + u,
+        0.09,
+        3.45,
+        2.54,
+        glowing ? 0xdf9052 : 0x435468,
+      );
+      for (const v of [-0.66, 0, 0.66])
+        block(u + v, floor + 1.92, -0.53, 0.069, 3.47, 0.1, 0x472e29);
+      for (const h of [1.43, 2.25])
+        block(u, floor + h, -0.52, 2.52, 0.07, 0.11, 0xae7950);
+      for (const s of [-1, 1]) {
+        stone(
+          u + s * 1.5,
+          floor + 1.97,
+          (depth - 0.68) / 2,
+          0.5,
+          3.94,
+          depth + 0.68,
+          0xffdbc2,
+        );
+        block(u + s * 1.25, floor + 1.22, depth, 0.14, 2.14, 0.17, warm);
+        block(u + s * 1.25, floor + 2.22, depth, 0.37, 0.16, 0.36, warm);
+      }
+      for (let i = 0; i < 14; i++) {
+        const a = -Math.cos((i * Math.PI) / 14),
+          d = -Math.cos(((i + 1) * Math.PI) / 14);
+        const h = arch(a),
+          k = arch(d);
+        b.quad(
+          P(a, h, depth),
+          P(d, k, depth),
+          P(d, floor + 3.95, depth),
+          P(a, floor + 3.95, depth),
+          sand,
+        );
+        b.quad(
+          P(a, h, depth),
+          P(d, k, depth),
+          P(d, k, -0.65),
+          P(a, h, -0.65),
+          0x89412c,
+        );
+        b.quad(
+          P(a, h, depth + 0.025),
+          P(d, k, depth + 0.025),
+          P(d, k + 0.127, depth + 0.025),
+          P(a, h + 0.127, depth + 0.025),
+          warm,
+        );
+      }
+      const balcony = (bay + id + f) % 2 === 0;
+      const ledge = balcony ? 1.68 : 0.78;
+      block(
+        u,
+        floor + 0.11,
+        (ledge - 0.58) / 2,
+        3.45,
+        0.24,
+        ledge + 0.61,
+        warm,
+      );
+      block(u, floor + 0.31, ledge - 0.09, 3.36, 0.25, 0.2, sand);
+      block(u, floor + 0.92, ledge - 0.09, 3.38, 0.12, 0.24, warm);
+      for (let k = -4; k <= 4; k++)
+        block(
+          u + k * 0.38,
+          floor + 0.63,
+          ledge - 0.08,
+          0.095,
+          0.56,
+          0.12,
+          0xd78051,
+        );
+      if (balcony) {
+        for (const s of [-1, 1]) {
+          block(u + s * 1.58, floor + 0.57, 1.03, 0.16, 0.67, 1.13, 0xc76842);
+          block(u + s * 1.58, floor + 0.92, 1.03, 0.22, 0.12, 1.17, warm);
+          block(u + s * 1.15, floor - 0.13, 1.01, 0.23, 0.34, 1.02, 0x833d2a);
+          block(u + s * 1.15, floor + 3.48, 0.96, 0.19, 0.34, 0.97, 0xa65436);
+        }
+        block(u, floor + 3.69, 1.02, 3.32, 0.16, 1.47, warm);
+        block(u, floor + 3.85, 1.01, 3.13, 0.15, 1.27, 0xbd5838);
+      }
+    }
+  }
+  for (let j = -7; j <= 7; j += 3.5) {
+    block(j, 1.99, 0.21, 0.38, 3.63, 1.96, sand);
+    for (const h of [0.4, 2.73, 3.16])
+      block(j, h, 0.23, 0.59, 0.22, 2.18, warm);
+  }
+  block(0, 3.75, 0.18, 14, 0.98, 1.95, 0xb95e3c);
+  block(0, 12.47, 0.22, 14.13, 0.41, 1.84, sand);
+}
+
 export function market(group, b, lit, side, z, id) {
   const shopX = side * 14.5;
   const x = side > 0 ? shopX : 112 + shopX;
   const angle = (-side * Math.PI) / 2;
 
-  let roof = 12.4 + (id % 2) * 0.6;
-  b.box(x + side * 2.5, roof / 2, z, 5, roof, 13.93, ochre);
+  haveli(b, lit, side, x, z, id);
   if (z === -21 || z === -91) {
     const end = z === -21 ? 1 : -1;
     panel(
@@ -163,31 +309,16 @@ export function market(group, b, lit, side, z, id) {
     for (const h of [0.6, 1, 3.8, 4.4, 8.38, 12.46])
       b.box(x + side * 2.5, h, z + end * 7, 5.2, 0.18, 0.27, ivory);
   }
-  panel(
-    group,
-    shared("facade" + (id % 3), () => facade(id % 3)),
-    x - side * 0.055,
-    8.45,
-    z,
-    14,
-    8.1,
-    angle,
-  );
   for (let h of [4.4, 8.38, 12.46]) {
     b.box(x - side * 0.36, h, z, 0.86, 0.19, 14, ivory);
     b.box(x - side * 0.38, h - 0.18, z, 0.79, 0.19, 14, 0x9a4830);
   }
-  b.box(x - side * 0.09, 1.65, z, 0.19, 3.25, 12.7, 0x35252a);
-  for (let j = -6; j <= 6; j += 3) {
-    b.box(x - side * 0.735, 1.89, z + j, 0.5, 3.78, 0.38, 0xffbc81);
-    b.box(x - side * 0.75, 3.07, z + j, 0.66, 0.39, 0.89, ivory);
-  }
   for (let j = -6; j <= 6; j++)
     b.box(
-      x - side * 1.25,
+      x - side * 1.62,
       3.04,
       z + j,
-      2.39,
+      2.38,
       0.16,
       1.01,
       (j + id) % 2 ? 0xf5d39a : 0xb63724,
@@ -195,7 +326,7 @@ export function market(group, b, lit, side, z, id) {
   panel(
     group,
     shared("shop" + id, () => signMat(id)),
-    x - side * 0.7,
+    x - side * 1.25,
     3.77,
     z,
     6.75,
@@ -220,6 +351,32 @@ export function market(group, b, lit, side, z, id) {
       [0xb73712, 0xe89419, 0x4a7254, 0xc65456, 0x376488][(n + id + 5) % 5],
     );
     b.box(x - side * 1.55, h, z + n * 1.14, 0.68, 0.08, 1.04, ivory);
+    const sx = x - side * 1.55,
+      sz = z + n * 1.14;
+    if (id % 2 === 0) {
+      b.geo(rodGeo, sx, h + 0.13, sz, 0.335, 0.18, 0.335, 0x926242);
+      b.geo(
+        spice,
+        sx,
+        h + 0.31,
+        sz,
+        0.313,
+        0.21,
+        0.313,
+        [0xca4219, 0xe6a52b, 0xb28c59, 0x668441][(n + 4) % 4],
+      );
+    } else {
+      for (let j = 0; j < 3; j++)
+        b.box(
+          sx,
+          h + 0.08 + j * 0.09,
+          sz,
+          0.62,
+          0.081,
+          0.86,
+          [0x792b4e, 0xb97727, 0xf1af7a, 0x21605d][(n + 4 + j) % 4],
+        );
+    }
   }
 }
 export function gate(group, b, lit, x, y, z, pavilion) {
@@ -352,6 +509,8 @@ export function trafficAuto(obj: T.Group) {
     k = metallic(0x1e2226),
     w = metallic(0x394652);
   function cube(m, x, Y, z, a, h, d) {
+    if (a > 1.25)
+      return place(obj, new RoundedBoxGeometry(a, h, d, 2, 0.135), m, x, Y, z);
     return place(obj, boxGeo, m, x, Y, z, a, h, d);
   }
   cube(g, 0, 0.56, 0.16, 1.47, 0.72, 2.27).castShadow = true;
@@ -379,6 +538,32 @@ export function trafficAuto(obj: T.Group) {
       0.296,
     ).rotation.z = Math.PI / 2;
   cube(y, 0, 0.49, 1.34, 0.58, 0.165, 0.075);
+  cube(k, 0, 0.94, 0.76, 1.22, 0.17, 0.47);
+  cube(k, 0, 1.17, 0.94, 1.22, 0.51, 0.15);
+  cube(k, 0, 0.93, -0.46, 0.53, 0.15, 0.51);
+  cube(k, 0, 1.12, -0.23, 0.49, 0.52, 0.14);
+  const chrome = metallic(0xc7bda6);
+  for (const side of [-1, 1]) {
+    cube(chrome, side * 0.73, 0.54, 0.11, 0.041, 0.059, 1.83);
+    cube(k, side * 0.756, 1.38, -0.98, 0.17, 0.22, 0.092);
+    place(
+      obj,
+      rodGeo,
+      chrome,
+      side * 0.78,
+      0.296,
+      0.82,
+      0.17,
+      0.041,
+      0.17,
+    ).rotation.z = Math.PI / 2;
+  }
+  cube(k, 0, 0.31, 1.3, 1.44, 0.13, 0.12);
+  for (let j = 0; j < 3; j++)
+    cube(k, 0, 0.687 + j * 0.048, 1.312, 0.65, 0.022, 0.055);
+  cube(y, 0, 1.745, -0.886, 1.39, 0.145, 0.27);
+  cube(k, 0, 1.91, -0.55, 0.51, 0.19, 0.18);
+  cube(y, 0, 1.91, -0.646, 0.47, 0.12, 0.027);
 }
 function metallic(color) {
   return new T.MeshStandardMaterial({

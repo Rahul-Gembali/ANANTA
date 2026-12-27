@@ -10,14 +10,17 @@ Search the exact symbol or marker in the indicated module. Start with the smalle
 | Car panels, wheels, glass, lamps | src/car.ts | vehicle, @vehicle/body, @vehicle/greenhouse |
 | City architecture, palm trees, highway, materials | src/world.ts | cityCell, palm, asphaltMat, create |
 | Downloaded assets, compressed Vayu mesh | src/assets.ts | loadAssets, pbr, concept |
-| Jaipur signs, gate, shops and auto-rickshaws | src/heritage.ts | market, gate, trafficAuto |
+| Jaipur signs, gate, shops and auto-rickshaws | src/heritage.ts | market, haveli, gate, trafficAuto |
 | Foliage | src/groves.ts | groveKit, plant, light |
 | Coastal mirror and caustics | src/ocean.ts | ocean, lightField |
 | Volumetric fog | src/volume.ts | atmosphereVolume |
 | Terrain stream and disposal | src/world.ts | stream, reset |
 | Fog, colour palette and lighting | src/sky.ts | palette, draw, follow |
 | Shared geometry and textures | src/mesh.ts | sheet, place, canvas, clean |
-| Lane traffic | src/traffic.ts | traffic, update |
+| Lane traffic and brake lights | src/traffic.ts | spawn, step, draw |
+| Model dimensions and collision impulses | src/contact.ts | playerHulls, trafficHulls, resolve |
+| Imported traffic meshes and lights | src/fleetModels.ts | loadFleet, lens, fleetCar |
+| Paint and local reflections | src/paint.ts | paintProbe |
 | Headlight pools and spray | src/effects.ts | effects |
 | Engine, wind, tires, horn | src/sound.ts | sound, play |
 | Brand colour and layouts | src/style.css | --orange, #selection, footer |

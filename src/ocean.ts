@@ -52,6 +52,7 @@ export function ocean(scene: T.Scene, renderer, water, atm) {
   });
   mat.forceSinglePass = true;
   const reflection = place(scene, grid, mat);
+  reflection.layers.set(1);
   reflection.frustumCulled = false;
   reflection.renderOrder = 2;
   const causticMap = lightField();
@@ -90,6 +91,18 @@ export function ocean(scene: T.Scene, renderer, water, atm) {
     if (!water.visible) {
       last = -Infinity;
       return;
+    }
+    const width =
+      o.quality === "Ultra"
+        ? 1024
+        : o.quality === "High"
+          ? 768
+          : low
+            ? 320
+            : 512;
+    if (rt.width !== width) {
+      rt.setSize(width, (width * 9) / 16);
+      last = -Infinity;
     }
     const now = performance.now();
     if (o.planar) {

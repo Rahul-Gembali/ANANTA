@@ -160,6 +160,7 @@ export function initial(road: Road, s = 0) {
     yaw: road.yaw(s),
     v: 0,
     side: 0,
+    spin: 0,
     steer: 0,
     wheel: 0,
     dist: 0,
@@ -232,9 +233,10 @@ export function drive(
     if (Math.abs(diff) < 0.67)
       omega += clamp(diff * opts.assist * 0.055, -maxRate, maxRate);
   }
-  p.yaw += omega * dt;
+  p.yaw += (omega + p.spin) * dt;
+  p.spin *= Math.exp(-3.1 * dt);
   p.side += (-omega * p.v - p.side * tire * (sim ? 5 : 10)) * dt;
-  p.side = clamp(p.side, -speed * 0.7, speed * 0.7);
+  p.side = clamp(p.side, -Math.max(12, speed * 0.7), Math.max(12, speed * 0.7));
   p.slip = clamp(Math.abs(p.side) / 6 + (input.hand ? speed / 16 : 0));
   const xx = p.x + (Math.sin(p.yaw) * p.v + Math.cos(p.yaw) * p.side) * dt,
     ss = p.s + (Math.cos(p.yaw) * p.v - Math.sin(p.yaw) * p.side) * dt;

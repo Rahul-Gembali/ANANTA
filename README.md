@@ -2,7 +2,9 @@
 
 **[Play Ananta Arcade on GitHub Pages](https://rahul-gembali.github.io/ananta-arcade/)**
 
-A single-player browser driving game with an original Indian-inspired city, five road environments and a mixed Grand Tour. The game combines a licensed concept car, photographed materials, skies and foliage with procedural architecture, roads, two original cars and synthesized engine audio. See [asset sources and licences](ASSETS.md). The game needs no sign-in, remote models, Blender installation or API key.
+A single-player browser driving game with an original Indian-inspired city, five road environments and a mixed Grand Tour. The game combines a licensed concept car, six textured traffic models, photographed materials, skies and foliage with procedural architecture, roads, two original cars and synthesized engine audio. See [asset sources and licences](ASSETS.md). The game needs no sign-in, remote models, Blender installation or API key.
+
+![The Vayu GT in the Jaipur market](screenshots/jaipur.webp)
 
 ## Play
 
@@ -50,11 +52,15 @@ See CODEMAP.md for the feature index and TESTING.md for test coverage. Third-par
 
 ## Scope
 
-This playable build uses a stylized fictional landscape and simplified vehicle dynamics. The garage performance figures are fictional vehicle specifications. A fixed-step motion model approximates tire slip, weight transfer, steering assistance and gears. Cosmetic damage deforms parts of the body and draws cracks. Traffic uses lane-following and timed crossings. It can overlap at busy junctions. The city is a fictional grid inspired by Jaipur. Roadside establishments are scenery.
+This playable build uses a stylized fictional landscape and simplified vehicle dynamics. The garage performance figures are fictional vehicle specifications. A fixed-step motion model approximates tire slip, weight transfer, steering assistance and gears. Cosmetic damage deforms parts of the body and draws cracks. Traffic uses lane-following and timed crossings. A 100 Hz contact solver tests oriented rectangles for the player and traffic, separates overlapping hulls and transfers speed according to mass, contact direction and closing speed. Damage cooldown does not disable collision response. This is an arcade model. It approximates tire slip, glancing blows and rotation, and can produce unusual motion in crowded pileups. Traffic wheels are part of the static car meshes. The city is a fictional grid inspired by Jaipur. Roadside establishments are scenery.
 
-The cockpit uses a dashboard overlay. Automotive reflections use an environment map. Coastal water adds a reduced-resolution mirrored camera. Weather and sky simulation are approximate. The road streams in chunks on the main thread and a fast drive may reveal distant geometry loading. The game runs entirely in the browser without an account or multiplayer server. Multiplayer, motorcycles, full mechanical damage, fully modeled interiors and native-quality ray-traced rendering are outside this build.
+The cockpit uses a dashboard overlay. High and Ultra capture the surrounding streets in a 128-pixel cube map for the player car. The lighter driving modes use a prefiltered sky. Coastal water adds a reduced-resolution mirrored camera. Weather and sky simulation are approximate. The road streams in chunks on the main thread and a fast drive may reveal distant geometry loading. The game runs entirely in the browser without an account or multiplayer server. Multiplayer, motorcycles, full mechanical damage, fully modeled interiors and native-quality ray-traced rendering are outside this build.
 
 ## Rendering
+
+Use **Settings → Graphics → High** or **Ultra** for local paint reflections and sharper sun shadows. In **Conditions**, choose **Misty dawn** to try layered mist and headlight scattering. Adjust **Mist density** independently. Ultra caps resolution at 8.4 million pixels. Use Auto if frame rate drops.
+
+![Misty dawn in Jaipur](screenshots/misty-dawn.webp)
 
 | Technique | Implementation |
 | --- | --- |

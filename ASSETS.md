@@ -6,6 +6,17 @@ The body in `src/assets/vayu.bin` adapts [Car Concept](https://github.com/Khrono
 
 This adaptation removes the original texture set, emblems, wheels and some interior parts. It simplifies, rescales, quantizes and compresses the mesh, replaces the materials and adds game-specific wheels, lighting, a fictional plate and damage deformation. The name and specifications are fictional. The original creators do not endorse the game.
 
+## Traffic cars
+
+The six textured vehicles in `src/assets/traffic.bin` and `traffic0.webp` through `traffic5.webp` come from [Mint's CC0 vehicle collection](https://mint.gg/free-realistic-3d-car-models). Each body was reoriented, simplified, scaled and quantized, and the colour maps were re-encoded as WebP. Lights, shadows, contact dimensions and driving behaviour are added in-game. See [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+0. [1990s Family Sedan](https://mint.gg/free-3d-models/1990s-family-sedan)
+1. [Black SUV](https://mint.gg/free-3d-models/black-suv)
+2. [Blue Hatchback Car](https://mint.gg/free-3d-models/blue-hatchback-car)
+3. [Realistic Modern Car](https://mint.gg/free-3d-models/realistic-modern-car)
+4. [Red Sports Car](https://mint.gg/free-3d-models/red-sports-car)
+5. [Silver Sedan Car](https://mint.gg/free-3d-models/silver-sedan-car)
+
 ## Poly Haven
 
 These assets are released under [CC0](https://polyhaven.com/license). Maps are resized and encoded as WebP. Packed maps provide ambient occlusion and roughness. Tree and shrub meshes are rendered to transparent images. Panoramas are converted from HDR and composited with procedural skies.
@@ -22,4 +33,4 @@ These assets are released under [CC0](https://polyhaven.com/license). Maps are r
 
 ## Runtime and typography
 
-Three.js, fflate, Space Grotesk, Barlow Condensed and Noto Sans Devanagari licence texts are included in the licenses folder and in the portable build. The city layout, street art, traffic, other two player vehicles and engine audio are generated in code.
+Three.js, fflate, Space Grotesk, Barlow Condensed and Noto Sans Devanagari licence texts are included in the licenses folder and in the portable build. The city layout, street art, auto-rickshaws, other two player vehicles and engine audio are generated in code.

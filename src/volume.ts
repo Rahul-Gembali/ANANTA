@@ -5,9 +5,9 @@ import { clamp } from "./drive.ts";
 // of world-space mist, including the portion above the horizon. Opaque
 // geometry depth-tests away all the slices behind each surface.
 export function atmosphereVolume(scene: T.Scene) {
-  const nx = 16,
-    ny = 10,
-    count = 16,
+  const nx = 26,
+    ny = 16,
+    count = 28,
     verts = (nx + 1) * (ny + 1) * count;
   const geometry = new T.BufferGeometry();
   const xyz = new T.BufferAttribute(new Float32Array(verts * 3), 3).setUsage(
@@ -37,15 +37,35 @@ export function atmosphereVolume(scene: T.Scene) {
       fog: false,
     }),
   );
+  mesh.layers.set(1);
   mesh.frustumCulled = false;
   mesh.renderOrder = 4;
   const point = V(),
     dir = V(),
     sun = V();
-  return function update(cam: T.PerspectiveCamera, atm, ox, os, t, o, low) {
+  return function update(
+    cam: T.PerspectiveCamera,
+    atm,
+    ox,
+    os,
+    t,
+    o,
+    low,
+    car,
+    yaw,
+    headlights,
+  ) {
     mesh.visible = o.volumetric;
     if (!mesh.visible) return;
-    const slices = low ? 6 : count,
+    const sy = Math.sin(yaw),
+      cy = Math.cos(yaw);
+    const slices = low
+        ? 8
+        : o.quality === "Ultra"
+          ? count
+          : o.quality === "High"
+            ? 22
+            : 14,
       m = cam.projectionMatrix.elements;
     geometry.setDrawRange(0, slices * nx * ny * 6);
     sun.subVectors(atm.sun.position, atm.sun.target.position).normalize();
@@ -73,25 +93,44 @@ export function atmosphereVolume(scene: T.Scene) {
             z = point.z - os,
             y = point.y;
           const plume =
-            0.55 +
-            0.24 * Math.sin(x * 0.06 + z * 0.034 + y * 0.19) +
-            0.21 *
+            0.68 +
+            0.32 * Math.sin(x * 0.06 + z * 0.034 + y * 0.19) +
+            0.3 *
               Math.sin(z * 0.13 - y * 0.31) *
               Math.cos(x * 0.096 + y * 0.21);
           const extinction =
             density *
-            (o.weather === "Fog" ? 1.18 : 0.59) *
+            (o.weather === "Fog" ? 1.56 : 1.12) *
             plume *
-            Math.exp(-Math.max(-5, y) / 14);
+            Math.exp(-Math.max(-3, y - car.y) / 9);
           const alpha = 1 - Math.exp(-extinction * (far - near) * dir.length());
           const forward =
             strength * Math.pow(Math.max(0, dir.normalize().dot(sun)), 8) * 1.8;
+          // Local single-scattering approximation inside both headlight cones.
+          let beam = 0;
+          if (headlights) {
+            const dx = point.x - car.x,
+              dz = point.z - car.z;
+            const along = dx * sy - dz * cy - 2;
+            if (along > 0 && along < 35) {
+              const across = Math.abs(dx * cy + dz * sy) - 0.71 - along * 0.052;
+              const level = y - car.y - 0.69 + 0.036 * along;
+              const radius = 0.32 + along * 0.165;
+              beam =
+                5.4 *
+                Math.exp(
+                  -(across * across + level * level * 2) / (radius * radius),
+                ) *
+                Math.exp(-along * 0.12) *
+                clamp(along * 0.6);
+            }
+          }
           xyz.setXYZ(idx, point.x, y, point.z);
           rgba.setXYZW(
             idx++,
-            c.r + light.r * forward,
-            c.g + light.g * forward,
-            c.b + light.b * forward,
+            c.r + light.r * forward + beam,
+            c.g + light.g * forward + beam * 0.83,
+            c.b + light.b * forward + beam * 0.55,
             alpha,
           );
         }

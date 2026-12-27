@@ -14,3 +14,11 @@ Run `npm run build` for a type check and portable build. To smoke-test a new ver
 8. Benchmark real hardware before assigning performance targets. Check memory over a long drive, especially after switching routes, opening the garage and replacing vehicles.
 
 Cloud verification used Chromium with software adapters. The browser smoke test steps frames explicitly to test route and camera state on slow software rendering. Native phone sensors, physical gamepads, hardware performance and broad browser compatibility require separate testing.
+
+## Traffic and visual regression checks
+
+Run `npm test` to check equal-speed contacts, rear-end momentum transfer, oncoming collisions, crossing impacts, glancing blows and separating contacts. The solver uses metres, seconds, radians and kilograms.
+
+For a manual check, select Jaipur City with traffic on. Follow the hatchback in the left lane, then accelerate into it. It should gain speed, show brake lights and remain separated from the player. Repeat with damage turned off. The contact response should remain active. Check a low-speed scrape without steering into the adjacent car again.
+
+Check the recessed shops from a side view. Compare paint reflections in High and Medium, then select Misty dawn and toggle volumetric fog. Some distance haze remains with volumetric fog off. Try the same steps on WebGL and WebGPU.

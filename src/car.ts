@@ -55,10 +55,12 @@ export function vehicle(id, paintIndex) {
     lift = suv ? 0.16 : 0;
   const paint = new T.MeshPhysicalMaterial({
     color: car.colors[paintIndex],
-    metalness: 0.42,
-    roughness: 0.21,
+    metalness: 0.52,
+    roughness: 0.125,
     clearcoat: 1,
-    clearcoatRoughness: 0.09,
+    clearcoatRoughness: 0.035,
+    ior: 1.65,
+    specularIntensity: 1,
     side: T.DoubleSide,
   });
   const dark = metal(0x151720, 0.32, 0.6),
@@ -128,11 +130,11 @@ export function vehicle(id, paintIndex) {
   }
   let shell: T.Mesh, original, nose: number;
   if (id === 0) {
-    paint.roughness = 0.205;
-    paint.metalness = 0.37;
-    paint.clearcoatRoughness = 0.11;
+    paint.roughness = 0.115;
+    paint.metalness = 0.5;
+    paint.clearcoatRoughness = 0.035;
     glass.metalness = 0.5;
-    glass.roughness = 0.095;
+    glass.roughness = 0.055;
     nose = 0.648;
     for (const side of [-1, 1])
       for (const z of [-1.257, 1.548]) attachWheel(side, z);
@@ -587,5 +589,5 @@ export function vehicle(id, paintIndex) {
       shell.geometry.computeVertexNormals();
     }
   }
-  return { root, paint, update, body };
+  return { root, paint, glass, update, body };
 }

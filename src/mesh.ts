@@ -134,7 +134,10 @@ export function clean(root: T.Object3D) {
   root.traverse((m: any) => {
     if (!m.isMesh) return;
     if ((m as any).isInstancedMesh) (m as any).dispose();
-    if (![boxGeo, rodGeo, leafGeo].includes(m.geometry as any))
+    if (
+      !m.geometry.userData.keep &&
+      ![boxGeo, rodGeo, leafGeo].includes(m.geometry as any)
+    )
       geos.add(m.geometry);
     for (let mat of [m.material].flat()) if (!mat.userData.keep) mats.add(mat);
   });

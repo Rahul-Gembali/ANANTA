@@ -1,4 +1,6 @@
 import "./style.css";
+import { paintProbe } from "./paint";
+import { loadFleet } from "./fleetModels";
 import { atmosphereVolume } from "./volume";
 import { ocean } from "./ocean";
 import { loadAssets } from "./assets";
@@ -54,6 +56,7 @@ const ui = interfaceFor(o),
   drawHud = instruments();
 async function run() {
   await loadAssets();
+  await loadFleet();
   let renderer: T.WebGPURenderer | WebGLRenderer;
   let api = "WebGL 2";
   try {
@@ -94,6 +97,8 @@ async function run() {
   renderer.shadowMap.type = T.PCFShadowMap;
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(46, 1, 0.044, 1200);
+  cam.layers.enable(1);
+  const probe = paintProbe(renderer, scene);
   const land = world(scene),
     atm = sky(scene, software),
     fleet = traffic(scene),
@@ -121,7 +126,7 @@ async function run() {
   let height = 0,
     width = 0,
     scale = 0,
-    auto = software ? 0.69 : innerWidth < 700 ? 0.95 : 1.23,
+    auto = software ? 0.84 : innerWidth < 700 ? 1.13 : 1.32,
     low = false,
     frames = 0,
     sample = 0,
@@ -160,9 +165,16 @@ async function run() {
   }
   function resize() {
     let pixel = Math.min(
-      devicePixelRatio * 1.4,
-      { Low: 0.72, Medium: 1, High: 1.35, Ultra: 1.78 }[o.quality] || auto,
-      Math.sqrt(4100000 / (innerWidth * innerHeight)),
+      Math.max(devicePixelRatio, 1) * (o.quality === "Ultra" ? 2.1 : 1.6),
+      { Low: 0.85, Medium: 1.12, High: 1.55, Ultra: 2.1 }[o.quality] || auto,
+      Math.sqrt(
+        (o.quality === "Ultra"
+          ? 8400000
+          : o.quality === "High"
+            ? 5800000
+            : 4100000) /
+          (innerWidth * innerHeight),
+      ),
     );
     low = o.quality === "Low" || pixel < 0.88;
     if (height === innerHeight && width === innerWidth && scale === pixel)
@@ -271,6 +283,13 @@ async function run() {
       o.route = 3;
       setMode(true, true);
       notify("Welcome to Jaipur City");
+    }
+    if (a === "mist") {
+      o.time = 6.6;
+      o.weather = "Fog";
+      o.clock = 0;
+      o.fog = 15;
+      o.volumetric = true;
     }
     if (a === "sunrise" || a === "sunset" || a === "rain") {
       o.time = a === "sunrise" ? 6.5 : a === "sunset" ? 17.7 : 0;
@@ -554,6 +573,7 @@ async function run() {
       o.time = (o.time + (dt * o.clock) / 3600) % 24;
       while (acc >= 1 / 100) {
         drive(p, road, mode, input, 0.01);
+        fleet.step(p, road, mode, 0.01, t - acc + 0.01);
         acc -= 0.01;
         if (
           road.city &&
@@ -582,7 +602,7 @@ async function run() {
     const ox = nearest(p.x, 500),
       os = nearest(p.s, 500);
     land.stream(road, p.x, p.s, ox, os, !play, low, mode, t);
-    if (active) fleet.update(p, road, mode, dt, ox, os, t);
+    if (play) fleet.draw(road, ox, os, lightsOn());
     atm.draw(mode, !play);
     renderer.toneMapping = o.aces ? T.ACESFilmicToneMapping : T.NoToneMapping;
     renderer.toneMappingExposure = 1.08;
@@ -728,7 +748,8 @@ async function run() {
     ].join(",");
     if (first || active || lastFrame !== sig) {
       land.light(cam, atm, mode);
-      drawVolume(cam, atm, ox, os, t, mode, low);
+      probe(player, mode, atm, play, t, low, road.id);
+      drawVolume(cam, atm, ox, os, t, mode, low, pos, p.yaw, lights && play);
       drawOcean(cam, pos, road, p.s, ox, os, t, mode, low, !play);
       renderer.render(scene, cam);
       lastFrame = sig;
@@ -749,6 +770,7 @@ async function run() {
       view,
       cam,
       land,
+      fleet,
       renderer,
       scene,
     });
