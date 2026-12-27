@@ -1,9 +1,10 @@
+import { onAvenue } from "./districts.ts";
 // @drive/routes — metres, seconds and radians. s increases toward world -Z.
 export const routes = [
   "Konkan Coast",
   "Western Ghats",
   "Monsoon Forest",
-  "Jaipur City",
+  "Ananta City",
   "Thar Desert",
   "Snow Pass",
   "Grand Tour",
@@ -36,10 +37,28 @@ export const cars = [
     grip: 0.91,
     colors: ["#416c58", "#e1dfd9", "#ab8b62", "#427096", "#c84e2a", "#363640"],
   },
+  {
+    name: "Agni RS",
+    type: "Winged supercar",
+    speed: 342,
+    power: 770,
+    launch: 2.8,
+    grip: 1.15,
+    colors: ["#ff641b", "#ffe026", "#41e586", "#dd344c", "#80befa", "#f7f2ef"],
+  },
+  {
+    name: "Vajra E",
+    type: "Electric hypercar",
+    speed: 356,
+    power: 1080,
+    launch: 2.3,
+    grip: 1.17,
+    colors: ["#eeeef3", "#21a4ff", "#a59df2", "#ffd85e", "#24d9c9", "#7e858e"],
+  },
 ];
 export const defaults = {
   car: 0,
-  paint: [0, 0, 0],
+  paint: [0, 0, 0, 0, 0],
   route: 3,
   time: 17.7,
   clock: 0,
@@ -48,6 +67,9 @@ export const defaults = {
   physics: "Arcade",
   damage: true,
   grip: true,
+  stats: true,
+  solo: false,
+  clouds: true,
   quality: "Auto",
   volume: 45,
   mute: false,
@@ -155,7 +177,8 @@ export class Road {
   }
   inside(x, s) {
     return this.city
-      ? Math.min(Math.abs(x - nearest(x)), Math.abs(s - nearest(s))) <= 8.9 &&
+      ? (Math.min(Math.abs(x - nearest(x)), Math.abs(s - nearest(s))) <= 8.9 ||
+          onAvenue(x, s)) &&
           Math.max(Math.abs(x), Math.abs(s)) < 345
       : Math.abs(x - this.x(s)) < 8.55;
   }

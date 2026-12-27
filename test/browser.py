@@ -30,9 +30,9 @@ with sync_playwright() as runner:
     step()
     assert page.locator("#garage").is_visible()
     press("settings")
-    for setting in ["volumetric","caustics","planar","transmission","aces","flakes","parallax","cascades","smoke","heat","rays","blur","reflect"]:
+    for setting in ["stats","clouds","volumetric","caustics","planar","transmission","aces","flakes","parallax","cascades","smoke","heat","rays","blur","reflect"]:
         assert page.locator(f"[data-set={setting}]").is_checked()
-    assert page.locator("a[href*='creativecommons.org']").count() == 1
+    assert page.locator("a[href*='creativecommons.org']").count() >= 2
     press("close")
     press("next")
     press("color2")
@@ -56,7 +56,7 @@ with sync_playwright() as runner:
     press("pause")
     press("city")
     step()
-    assert page.locator("#way").inner_text() == "Jaipur City"
+    assert page.locator("#way").inner_text() == "Ananta City"
     press("pause")
     press("garage")
     step()

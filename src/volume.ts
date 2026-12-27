@@ -1,140 +1,198 @@
-import { T, V, place } from "./mesh";
-import { clamp } from "./drive.ts";
+import { T, V } from "./mesh";
+import { random, clamp } from "./drive.ts";
+import {
+  uniform,
+  Fn,
+  Loop,
+  If,
+  vec2,
+  vec3,
+  vec4,
+  float,
+  texture3D,
+  uv,
+  rtt,
+  exp,
+  abs,
+  mix,
+} from "three/tsl";
 
-// Integrate extinction back to front. A single indexed mesh samples a frustum
-// of world-space mist, including the portion above the horizon. Opaque
-// geometry depth-tests away all the slices behind each surface.
-export function atmosphereVolume(scene: T.Scene) {
-  const nx = 26,
-    ny = 16,
-    count = 28,
-    verts = (nx + 1) * (ny + 1) * count;
-  const geometry = new T.BufferGeometry();
-  const xyz = new T.BufferAttribute(new Float32Array(verts * 3), 3).setUsage(
-    T.DynamicDrawUsage,
-  );
-  const rgba = new T.BufferAttribute(new Float32Array(verts * 4), 4).setUsage(
-    T.DynamicDrawUsage,
-  );
-  const indices = [];
-  for (let n = 0; n < count; n++)
-    for (let j = 0; j < ny; j++)
-      for (let i = 0; i < nx; i++) {
-        const a = (n * (ny + 1) + j) * (nx + 1) + i,
-          b = a + nx + 1;
-        indices.push(a, a + 1, b, b, a + 1, b + 1);
+// A repeatable density volume shared by the mist and the cumulus layer.
+function noiseField() {
+  const r = random(976),
+    n = 32,
+    a = new Uint8Array(n ** 3);
+  for (let i = 0; i < a.length; i++) a[i] = Math.floor(256 * r());
+  const field = new T.Data3DTexture(a, n, n, n);
+  field.format = T.RedFormat;
+  field.wrapS = field.wrapT = field.wrapR = T.RepeatWrapping;
+  field.minFilter = field.magFilter = T.LinearFilter;
+  field.needsUpdate = true;
+  return field;
+}
+export function airPass(camera: T.PerspectiveCamera, depth) {
+  const field = noiseField();
+  const origin = uniform(V()),
+    wind = uniform(V()),
+    sun = uniform(V()),
+    light = uniform(new T.Color()),
+    fog = uniform(new T.Color());
+  const orientation = uniform(new T.Matrix4()),
+    projection = uniform(new T.Vector4()),
+    resolution = uniform(new T.Vector2());
+  const density = uniform(0),
+    amount = uniform(0),
+    day = uniform(1),
+    seed = uniform(0),
+    head = uniform(0),
+    car = uniform(V()),
+    axis = uniform(V());
+  const sample = (p) => texture3D(field, p).level(float(0)).r;
+  const distance = (st) =>
+    float(0.044).div(float(1).sub(depth.sample(st).r.mul(1 - 0.044 / 1200)));
+  const air = Fn(() => {
+    const coord = uv();
+    const raw = orientation.mul(
+      vec4(
+        coord
+          .mul(vec2(2, -2))
+          .add(vec2(-1, 1))
+          .add(projection.zw)
+          .mul(projection.xy),
+        -1,
+        0,
+      ),
+    ).xyz;
+    const dir = raw.normalize().toVar();
+    const z = distance(coord).mul(raw.length()).toVar();
+    const color = vec3(0).toVar(),
+      through = float(1).toVar();
+    const facing = dir.dot(sun).clamp().pow(9);
+    If(density.greaterThan(0), () => {
+      const length = z.min(200).div(8);
+      Loop(8, ({ i }) => {
+        const p = dir
+          .mul(length.mul(float(i).add(0.5)))
+          .add(origin)
+          .toVar();
+        const wav = sample(p.add(wind).mul(0.0029).add(seed));
+        const height = exp(p.y.sub(car.y).max(0).mul(-0.12));
+        const a = exp(
+          length.mul(density).mul(wav.add(0.32)).mul(height).negate(),
+        ).oneMinus();
+        const offset = p.sub(car),
+          along = offset.dot(axis);
+        const radial = offset.sub(axis.mul(along));
+        const cone = exp(
+          radial
+            .dot(radial)
+            .negate()
+            .div(along.mul(0.13).add(1.2).max(0.3).pow(2)),
+        );
+        const beam = cone
+          .mul(head)
+          .mul(along.smoothstep(1, 4))
+          .mul(along.smoothstep(7, 34).oneMinus());
+        color.addAssign(
+          fog.rgb
+            .add(light.mul(facing).mul(0.63))
+            .add(vec3(1, 0.86, 0.66).mul(beam))
+            .mul(a)
+            .mul(through),
+        );
+        through.mulAssign(a.oneMinus());
+      });
+    });
+    If(
+      amount
+        .greaterThan(0)
+        .and(z.greaterThan(900))
+        .and(dir.y.greaterThan(0.02)),
+      () => {
+        const edge = dir.y.smoothstep(0.02, 0.18);
+        const base = origin.add(wind.mul(3)).mul(0.00032).add(seed);
+        Loop(12, ({ i }) => {
+          const h = float(i).add(0.5).div(12);
+          const p = base
+            .add(dir.mul(h.mul(0.034).add(0.061).div(dir.y.max(0.06))))
+            .toVar();
+          const cloud = sample(p)
+            .mul(0.65)
+            .add(sample(p.mul(2.51)).mul(0.25))
+            .add(sample(p.mul(6.2)).mul(0.1));
+          const profile = h.mul(h.oneMinus()).mul(4);
+          const a = cloud
+            .add(amount)
+            .add(profile.mul(0.2))
+            .smoothstep(0.79, 1.08)
+            .mul(edge)
+            .mul(0.39);
+          const shade = sample(p.add(sun.mul(0.015)))
+            .oneMinus()
+            .mul(0.58)
+            .add(h.mul(0.55));
+          const tint = mix(
+            vec3(0.31, 0.36, 0.47).mul(day),
+            light.mul(1.47),
+            shade.clamp(),
+          ).add(light.mul(facing).mul(0.48));
+          color.addAssign(tint.mul(a).mul(through));
+          through.mulAssign(a.oneMinus());
+        });
+      },
+    );
+    return vec4(color, through);
+  })();
+  const half = rtt(air).setResolutionScale(0.5);
+  // Reconstruct only from half-resolution samples covering the same surface.
+  // If none do, leave thin foreground silhouettes untouched.
+  function blend(st, base) {
+    const q = st.mul(resolution).sub(0.5),
+      dc = distance(st).toVar();
+    const sum = vec4(0).toVar(),
+      weight = float(0).toVar();
+    for (const x of [0, 1])
+      for (const y of [0, 1]) {
+        const tap = q
+          .floor()
+          .add(vec2(x + 0.5, y + 0.5))
+          .div(resolution);
+        const err = abs(distance(tap).sub(dc)).div(dc.max(0.1));
+        const bilinear = vec2(1).sub(abs(q.fract().sub(vec2(x, y))));
+        const w = err
+          .smoothstep(0.025, 0.18)
+          .oneMinus()
+          .mul(bilinear.x)
+          .mul(bilinear.y);
+        sum.addAssign(half.sample(tap).mul(w));
+        weight.addAssign(w);
       }
-  geometry.setIndex(indices);
-  geometry.setAttribute("position", xyz);
-  geometry.setAttribute("color", rgba);
-  const mesh = place(
-    scene,
-    geometry,
-    new T.MeshBasicMaterial({
-      transparent: true,
-      vertexColors: true,
-      depthWrite: false,
-      fog: false,
-    }),
-  );
-  mesh.layers.set(1);
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 4;
-  const point = V(),
-    dir = V(),
-    sun = V();
-  return function update(
-    cam: T.PerspectiveCamera,
-    atm,
-    ox,
-    os,
-    t,
-    o,
-    low,
-    car,
-    yaw,
-    headlights,
-  ) {
-    mesh.visible = o.volumetric;
-    if (!mesh.visible) return;
-    const sy = Math.sin(yaw),
-      cy = Math.cos(yaw);
-    const slices = low
-        ? 8
-        : o.quality === "Ultra"
-          ? count
-          : o.quality === "High"
-            ? 22
-            : 14,
-      m = cam.projectionMatrix.elements;
-    geometry.setDrawRange(0, slices * nx * ny * 6);
-    sun.subVectors(atm.sun.position, atm.sun.target.position).normalize();
-    const fog = atm.fog,
-      c = fog.color,
-      light = atm.sun.color,
-      density = fog.density;
-    const strength = clamp(atm.sun.intensity * 0.3);
-    let idx = 0;
-    for (let n = slices; n > 0; n--) {
-      const far = 210 * (n / slices) ** 2,
-        near = 210 * ((n - 1) / slices) ** 2;
-      const d = (far + near) * 0.5 + 3;
-      for (let j = 0; j <= ny; j++)
-        for (let i = 0; i <= nx; i++) {
-          dir
-            .set(
-              ((2 * i) / nx - 1 + m[8]) / m[0],
-              ((2 * j) / ny - 1 + m[9]) / m[5],
-              -1,
-            )
-            .applyQuaternion(cam.quaternion);
-          point.copy(cam.position).addScaledVector(dir, d);
-          const x = point.x + ox + t * (0.14 + o.wind * 0.025),
-            z = point.z - os,
-            y = point.y;
-          const plume =
-            0.68 +
-            0.32 * Math.sin(x * 0.06 + z * 0.034 + y * 0.19) +
-            0.3 *
-              Math.sin(z * 0.13 - y * 0.31) *
-              Math.cos(x * 0.096 + y * 0.21);
-          const extinction =
-            density *
-            (o.weather === "Fog" ? 1.56 : 1.12) *
-            plume *
-            Math.exp(-Math.max(-3, y - car.y) / 9);
-          const alpha = 1 - Math.exp(-extinction * (far - near) * dir.length());
-          const forward =
-            strength * Math.pow(Math.max(0, dir.normalize().dot(sun)), 8) * 1.8;
-          // Local single-scattering approximation inside both headlight cones.
-          let beam = 0;
-          if (headlights) {
-            const dx = point.x - car.x,
-              dz = point.z - car.z;
-            const along = dx * sy - dz * cy - 2;
-            if (along > 0 && along < 35) {
-              const across = Math.abs(dx * cy + dz * sy) - 0.71 - along * 0.052;
-              const level = y - car.y - 0.69 + 0.036 * along;
-              const radius = 0.32 + along * 0.165;
-              beam =
-                5.4 *
-                Math.exp(
-                  -(across * across + level * level * 2) / (radius * radius),
-                ) *
-                Math.exp(-along * 0.12) *
-                clamp(along * 0.6);
-            }
-          }
-          xyz.setXYZ(idx, point.x, y, point.z);
-          rgba.setXYZW(
-            idx++,
-            c.r + light.r * forward + beam,
-            c.g + light.g * forward + beam * 0.83,
-            c.b + light.b * forward + beam * 0.55,
-            alpha,
-          );
-        }
-    }
-    xyz.needsUpdate = rgba.needsUpdate = true;
-  };
+    const divisor = weight.max(0.025);
+    return sum.rgb
+      .div(divisor)
+      .add(base.mul(sum.a.add(divisor.sub(weight)).div(divisor)));
+  }
+  const size = new T.Vector2();
+  function update(renderer, p, atm, mode, t, ox, os, lights) {
+    const m = camera.projectionMatrix.elements;
+    orientation.value.copy(camera.matrixWorld);
+    projection.value.set(1 / m[0], 1 / m[5], m[8], m[9]);
+    renderer.getDrawingBufferSize(size);
+    resolution.value.copy(size).multiplyScalar(0.5).floor();
+    origin.value.copy(camera.position).add(V(ox, 0, -os));
+    car.value.set(p.x, atm.sun.target.position.y + 0.6, -p.s);
+    axis.value.set(Math.sin(p.yaw), 0, -Math.cos(p.yaw));
+    wind.value.set(t * (0.32 + mode.wind * 0.04), 0, t * 0.29);
+    seed.value = mode.seed * 0.113;
+    sun.value.subVectors(atm.sun.position, atm.sun.target.position).normalize();
+    day.value = clamp(atm.sun.intensity * 0.41, 0.08, 1);
+    light.value.copy(atm.sun.color).multiplyScalar(day.value);
+    fog.value.copy(atm.fog.color);
+    head.value = lights ? 1.15 : 0;
+    density.value = mode.volumetric
+      ? atm.fog.density * (mode.weather === "Fog" ? 1.48 : 0.53)
+      : 0;
+    amount.value = mode.clouds ? (mode.weather === "Clear" ? 0.17 : 0.34) : 0;
+  }
+  return { blend, update };
 }

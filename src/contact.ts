@@ -18,6 +18,8 @@ export const playerHulls = [
   hull(2.12, 4.38, 1590),
   hull(2.05, 4.6, 1390),
   hull(2.12, 4.64, 1980),
+  hull(2.06, 4.59, 1470),
+  hull(2.09, 4.72, 1870),
 ];
 export const trafficHulls = [
   hull(1.81, 4.46, 1310),

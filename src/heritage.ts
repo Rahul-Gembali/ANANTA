@@ -1,3 +1,5 @@
+import { indexCorners } from "./packing";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { T, V, canvas, tex, place, basic, shape, rodGeo, boxGeo } from "./mesh";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { img, surface } from "./assets";
@@ -503,7 +505,45 @@ export function garlands(b, lit, z, y = 7) {
     lit.box(x, H(x) - 0.064, z, 0.086, 0.125, 0.08, 0xffcb79);
   }
 }
+let tuk: T.Group;
 export function trafficAuto(obj: T.Group) {
+  if (!tuk) {
+    tuk = new T.Group();
+    const parts = new T.Group();
+    makeTuk(parts);
+    for (const basic of [false, true]) {
+      const list = [];
+      for (const part of parts.children as T.Mesh[]) {
+        const mat = part.material as T.MeshStandardMaterial;
+        if (!!(mat as any).isMeshBasicMaterial !== basic) continue;
+        const g = part.geometry.index
+          ? part.geometry.toNonIndexed()
+          : part.geometry.clone();
+        part.updateMatrix();
+        g.applyMatrix4(part.matrix);
+        g.deleteAttribute("uv");
+        const rgb = new Float32Array(g.attributes.position.count * 3);
+        for (let i = 0; i < rgb.length; i += 3) mat.color.toArray(rgb, i);
+        g.setAttribute("color", new T.BufferAttribute(rgb, 3));
+        list.push(g);
+      }
+      const g = indexCorners(mergeGeometries(list));
+      const mat = basic
+        ? new T.MeshBasicMaterial({ vertexColors: true })
+        : new T.MeshStandardMaterial({
+            vertexColors: true,
+            roughness: 0.52,
+            metalness: 0.21,
+          });
+      g.userData.keep = mat.userData.keep = true;
+      const m = new T.Mesh(g, mat);
+      m.castShadow = !basic;
+      tuk.add(m);
+    }
+  }
+  obj.add(...tuk.children.map((c) => c.clone()));
+}
+function makeTuk(obj: T.Group) {
   const y = metallic(0xffb919),
     g = metallic(0x097143),
     k = metallic(0x1e2226),

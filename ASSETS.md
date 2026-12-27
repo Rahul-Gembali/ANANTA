@@ -6,6 +6,14 @@ The body in `src/assets/vayu.bin` adapts [Car Concept](https://github.com/Khrono
 
 This adaptation removes the original texture set, emblems, wheels and some interior parts. It simplifies, rescales, quantizes and compresses the mesh, replaces the materials and adds game-specific wheels, lighting, a fictional plate and damage deformation. The name and specifications are fictional. The original creators do not endorse the game.
 
+## Agni RS and Vajra E
+
+The models in `src/assets/sports.bin` and maps in `sport0.webp` and `sport1.webp` adapt Mint’s [Supercar](https://mint.gg/free-3d-models/supercar) and [Electric Hypercar](https://mint.gg/free-3d-models/electric-hypercar), released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The meshes were oriented, simplified, quantized and compressed for the game. The two cars have fictional names and performance figures. Paint masks and lights are added at runtime. Their wheels are part of the body mesh.
+
+## Sun temple wheels
+
+The stone wheel map in `src/assets/chakra.webp` is cropped, resized and converted to WebP from [Konark Sun Temple Wheel](https://commons.wikimedia.org/wiki/File:Konark_Sun_Temple_Wheel.jpg) by Amartyabag, 2011. The photograph and this adapted map are licensed under [Creative Commons Attribution-ShareAlike 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/). The stepped halls, relief, stairs and spires are original, procedurally built interpretations. No endorsement by the photographer is implied.
+
 ## Traffic cars
 
 The six textured vehicles in `src/assets/traffic.bin` and `traffic0.webp` through `traffic5.webp` come from [Mint's CC0 vehicle collection](https://mint.gg/free-realistic-3d-car-models). Each body was reoriented, simplified, scaled and quantized, and the colour maps were re-encoded as WebP. Lights, shadows, contact dimensions and driving behaviour are added in-game. See [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
@@ -19,7 +27,7 @@ The six textured vehicles in `src/assets/traffic.bin` and `traffic0.webp` throug
 
 ## Poly Haven
 
-These assets are released under [CC0](https://polyhaven.com/license). Maps are resized and encoded as WebP. Packed maps provide ambient occlusion and roughness. The asphalt includes the matching displacement scan. The compressed grove data contains simplified island tree and pine trunks, crown cluster positions sampled from their foliage meshes, and the fern and shrub geometry. Near trees use textured leaf clusters. Distant vegetation uses transparent renders. Panoramas are converted from HDR and composited with procedural skies.
+These assets are released under [CC0](https://polyhaven.com/license). Maps are resized and encoded as WebP. Packed maps provide ambient occlusion and roughness. The asphalt includes the matching displacement scan. The compressed grove data contains simplified fern and shrub geometry. Tree trunks, branches, clusters and positions are regenerated from a seed. Leaf clusters use photographed textures at three levels of detail. Panoramas are converted from HDR and composited with procedural skies.
 
 - [Asphalt 02](https://polyhaven.com/a/asphalt_02) and [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) by Rob Tuytel
 - [Red Sandstone Wall](https://polyhaven.com/a/red_sandstone_wall) by Amal Kumar
@@ -35,4 +43,4 @@ These assets are released under [CC0](https://polyhaven.com/license). Maps are r
 
 ## Runtime and typography
 
-Three.js, fflate, Space Grotesk, Barlow Condensed and Noto Sans Devanagari licence texts are included in the licenses folder and in the portable build. The city layout, street art, auto-rickshaws, other two player vehicles and engine audio are generated in code.
+Three.js, Meshoptimizer, fflate, Space Grotesk, Barlow Condensed and Noto Sans Devanagari licence texts are included in the licenses folder and in the portable build. The city layout, street art, auto-rickshaws, other two player vehicles and engine audio are generated in code.

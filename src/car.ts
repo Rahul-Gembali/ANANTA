@@ -1,3 +1,5 @@
+import { indexCorners } from "./packing";
+import { sportsCar } from "./fleetModels";
 import { finishPaint } from "./surfaceFX";
 import { concept } from "./assets";
 import {
@@ -37,7 +39,7 @@ function batch(root: T.Group) {
         return g.applyMatrix4(m.matrix);
       });
       root.remove(...items);
-      place(root, mergeGeometries(meshes), mat);
+      place(root, indexCorners(mergeGeometries(meshes)), mat);
       meshes.forEach((g) => g.dispose());
     }
 }
@@ -131,7 +133,11 @@ export function vehicle(id, paintIndex) {
     }
   }
   let shell: T.Mesh, original, nose: number;
-  if (id === 0) {
+  if (id >= 3) {
+    nose = 0.55;
+    shell = sportsCar(id, body, paint, led, tail);
+    original = shell.geometry.attributes.position.array.slice();
+  } else if (id === 0) {
     paint.roughness = 0.115;
     paint.metalness = 0.5;
     paint.clearcoatRoughness = 0.035;
@@ -558,7 +564,10 @@ export function vehicle(id, paintIndex) {
     body.rotation.x = p.tilt;
     body.position.y = Math.sin(p.wheel * 0.53) * 0.004;
     cabin.visible = !interior;
-    paint.color.set(car.colors[paintIndex]);
+    // Imported supercars have a continuous glass roof and body shell.
+    // Use the interior dashboard without obstructing the driver's sightline.
+    if (id >= 3) body.visible = !interior;
+
     for (let w of wheels) {
       w.pivot.rotation.y = w.front ? -p.steer * 0.48 : 0;
       w.wheel.rotation.x = -(w.front ? p.wheel : p.rearWheel);
@@ -572,8 +581,15 @@ export function vehicle(id, paintIndex) {
       ),
     );
     for (let b of beams) b.intensity = lights && !cheap ? 292 : 0;
-    if (dent !== p.damage && !(id === 0 && dent === -1 && p.damage === 0)) {
+    if (
+      dent !== p.damage &&
+      !((id === 0 || id >= 3) && dent === -1 && p.damage === 0)
+    ) {
       dent = p.damage;
+      if (shell.geometry.userData.keep) {
+        shell.geometry = shell.geometry.clone();
+        shell.geometry.userData = {};
+      }
       const pos = shell.geometry.attributes.position;
       for (let i = 0; i < pos.count; i++) {
         let k = i * 3,
@@ -589,8 +605,12 @@ export function vehicle(id, paintIndex) {
       }
       pos.needsUpdate = true;
       shell.geometry.computeVertexNormals();
+      shell.geometry.computeBoundingSphere();
     }
   }
-  root.traverse((child) => (child.userData.hero = true));
+  root.traverse((child: any) => {
+    child.userData.hero = true;
+    child.castShadow = false;
+  });
   return { root, paint, glass, update, body };
 }

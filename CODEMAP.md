@@ -9,21 +9,26 @@ Search the exact symbol or marker in the indicated module. Start with the smalle
 | Acceleration, grip, collision response | src/drive.ts | drive, impact |
 | Car panels, wheels, glass, lamps | src/car.ts | vehicle, @vehicle/body, @vehicle/greenhouse |
 | City architecture, palm trees, highway, materials | src/world.ts | cityCell, palm, asphaltMat, create |
+| Curved streets, waypoint selection and monuments | src/districts.ts, src/landmarks.ts | avenuePath, onAvenue, waypoint, plaza, temple, stop |
+| Plant and rock clearance | src/planting.ts | plantRadius, setback, cityPlant |
+| Shared draws, distance tiers and compressed attributes | src/instances.ts, src/packing.ts | Instances, indexCorners, compact |
+| Frame timing and online payload | src/meter.ts, bundle.mjs | meter, game-bytes |
+| Model encoding and decoding | tools/encode.mjs, src/codec.ts | MeshoptEncoder, decodeModels |
 | Downloaded assets, compressed Vayu mesh | src/assets.ts | loadAssets, pbr, concept |
 | Jaipur signs, gate, shops and auto-rickshaws | src/heritage.ts | market, haveli, gate, trafficAuto |
-| Tree geometry, distance tiers and leaf light | src/groves.ts, src/botany.ts | groveKit, botany, foliageMaterial |
+| Tree geometry, distance tiers and leaf light | src/groves.ts, src/trees.ts, src/botany.ts | groveKit, treeMeshes, botany, foliageMaterial |
 | Road parallax, metallic flakes | src/surfaceFX.ts | asphalt, finishPaint |
 | Cascaded sun shadows | src/cascades.ts | sunCascades |
 | Velocity blur, heat and sun shafts | src/lens.ts | lens |
 | Tyre smoke | src/smoke.ts | tyreSmoke |
 | Coastal mirror and caustics | src/ocean.ts | ocean, lightField |
-| Volumetric fog | src/volume.ts | atmosphereVolume |
+| Fog and clouds | src/volume.ts | airPass, blend |
 | Terrain stream and disposal | src/world.ts | stream, reset |
 | Fog, colour palette and lighting | src/sky.ts | palette, draw, follow |
 | Shared geometry and textures | src/mesh.ts | sheet, place, canvas, clean |
 | Lane traffic and brake lights | src/traffic.ts | spawn, step, draw |
 | Model dimensions and collision impulses | src/contact.ts | playerHulls, trafficHulls, resolve |
-| Imported traffic meshes and lights | src/fleetModels.ts | loadFleet, lens, fleetCar |
+| Imported traffic meshes and lights | src/fleetModels.ts | loadFleet, lens, fleetCar, sportsCar |
 | Paint and local reflections | src/paint.ts | paintProbe |
 | Headlight pools and spray | src/effects.ts | effects |
 | Engine, wind, tires, horn | src/sound.ts | sound, play |

@@ -1,61 +1,89 @@
 import { T, shade } from "./mesh";
 import { surface } from "./assets";
-import { trafficHulls } from "./contact.ts";
-import { gunzipSync } from "fflate";
+import { playerHulls, trafficHulls } from "./contact.ts";
+import { decodeModels } from "./codec";
 import url from "./assets/traffic.bin?url";
 import { trafficAuto } from "./heritage";
 
 // @traffic/meshes — indexed, quantized Mint vehicles. Reuse each geometry,
 // material and texture atlas for every instance, across streamed routes.
+import sports from "./assets/sports.bin?url";
 const library: T.Mesh[] = [];
+export const vehicleLevels: T.BufferGeometry[][] = [[], [], []];
 export async function loadFleet() {
-  const response = await fetch(url);
-  if (!response.ok) throw Error("Traffic data unavailable");
-  const data = gunzipSync(new Uint8Array(await response.arrayBuffer()));
+  await Promise.all([loadModels(url, false), loadModels(sports, true)]);
+}
+async function loadModels(url, sport) {
+  const data = await decodeModels(url);
   const d = new DataView(data.buffer, data.byteOffset, data.byteLength);
   let offset = 0;
-  for (let k = 0; k < 6; k++) {
-    const vertices = d.getUint16(offset, true),
-      len = d.getUint16(offset + 2, true);
-    offset += 4;
-    const position = new Float32Array(vertices * 3),
-      normal = new Float32Array(vertices * 3),
-      uv = new Float32Array(vertices * 2);
-    for (let i = 0; i < vertices; i++, offset += 13) {
-      for (let j = 0; j < 3; j++) {
-        position[3 * i + j] = d.getInt16(offset + j * 2, true) / 25000;
-        normal[3 * i + j] = d.getInt8(offset + j + 6) / 126;
+  for (let level = 0; level < (sport ? 1 : 3); level++)
+    for (let k = 0; k < (sport ? 2 : 6); k++) {
+      const vertices = d.getUint16(offset, true),
+        len = d.getUint16(offset + 2, true);
+      offset += 4;
+      const position = new Float32Array(vertices * 3),
+        normal = new Float32Array(vertices * 3),
+        uv = new Float32Array(vertices * 2);
+      for (let i = 0; i < vertices; i++, offset += 13) {
+        for (let j = 0; j < 3; j++) {
+          position[3 * i + j] = d.getInt16(offset + j * 2, true) / 25000;
+          normal[3 * i + j] = d.getInt8(offset + j + 6) / 126;
+        }
+        uv[2 * i] = d.getUint16(offset + 9, true) / 32000;
+        uv[2 * i + 1] = d.getUint16(offset + 11, true) / 32000;
       }
-      uv[2 * i] = d.getUint16(offset + 9, true) / 32000;
-      uv[2 * i + 1] = d.getUint16(offset + 11, true) / 32000;
+      const index = new Uint16Array(len);
+      for (let i = 0; i < len; i++, offset += 2)
+        index[i] = d.getUint16(offset, true);
+      const g = new T.BufferGeometry();
+      g.setAttribute("position", new T.BufferAttribute(position, 3));
+      g.setAttribute("normal", new T.BufferAttribute(normal, 3));
+      g.setAttribute("uv", new T.BufferAttribute(uv, 2));
+      g.setIndex(new T.BufferAttribute(index, 1));
+      g.center();
+      g.computeBoundingBox();
+      const size = g.boundingBox.getSize(new T.Vector3()),
+        h = sport ? playerHulls[4 - k] : trafficHulls[k],
+        scale = (h.halfLength * 2) / size.z;
+      g.scale((2 * h.halfWidth) / size.x, scale, scale);
+      g.translate(0, scale * size.y * 0.5 + 0.012, 0);
+      g.userData.keep = true;
+      if (sport) {
+        const mesh = new T.Mesh(g);
+        sportsBodies[4 - k] = {
+          g,
+          lamps: [
+            lens(mesh, 4 - k, true, true),
+            lens(mesh, 4 - k, false, true),
+          ],
+        };
+        continue;
+      }
+      if (level > 0) {
+        const ref = vehicleLevels[0][k];
+        ref.computeBoundingBox();
+        g.computeBoundingBox();
+        const factor =
+          ref.boundingBox.getSize(new T.Vector3()).y /
+          g.boundingBox.getSize(new T.Vector3()).y;
+        g.scale(1, factor, 1);
+      }
+      g.computeBoundingSphere();
+      vehicleLevels[level][k] = g;
+      if (level > 0) continue;
+      const mat = new T.MeshStandardMaterial({
+        map: surface("traffic" + k),
+        roughness: 0.32,
+        metalness: 0.23,
+      });
+      mat.userData.keep = true;
+      const mesh = new T.Mesh(g, mat);
+      mesh.name = "coachwork";
+      mesh.castShadow = mesh.receiveShadow = true;
+      lamps.push([lens(mesh, k, true), lens(mesh, k, false)]);
+      library.push(mesh);
     }
-    const index = new Uint16Array(len);
-    for (let i = 0; i < len; i++, offset += 2)
-      index[i] = d.getUint16(offset, true);
-    const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.BufferAttribute(position, 3));
-    g.setAttribute("normal", new T.BufferAttribute(normal, 3));
-    g.setAttribute("uv", new T.BufferAttribute(uv, 2));
-    g.setIndex(new T.BufferAttribute(index, 1));
-    g.center();
-    g.computeBoundingBox();
-    const size = g.boundingBox.getSize(new T.Vector3()),
-      h = trafficHulls[k],
-      scale = (h.halfLength * 2) / size.z;
-    g.scale((2 * h.halfWidth) / size.x, scale, scale);
-    g.translate(0, scale * size.y * 0.5 + 0.012, 0);
-    g.userData.keep = true;
-    const mat = new T.MeshStandardMaterial({
-      map: surface("traffic" + k),
-      roughness: 0.32,
-      metalness: 0.23,
-    });
-    mat.userData.keep = true;
-    const mesh = new T.Mesh(g, mat);
-    mesh.castShadow = mesh.receiveShadow = true;
-    lamps.push([lens(mesh, k, true), lens(mesh, k, false)]);
-    library.push(mesh);
-  }
 }
 export function fleetCar(id: number) {
   const root = new T.Group();
@@ -78,14 +106,16 @@ export function fleetCar(id: number) {
 
 // Position each lamp against the actual curved body. Ray tests only run
 // once per model, not while driving. A single draw call covers each pair.
-function lens(body: T.Mesh, k: number, front: boolean) {
-  const h = trafficHulls[k],
+function lens(body: T.Mesh, k: number, front: boolean, sport = false) {
+  const h = sport ? playerHulls[k] : trafficHulls[k],
     sign = front ? -1 : 1;
-  const y = (
-    front
-      ? [0.57, 0.8, 0.62, 0.67, 0.62, 0.7]
-      : [0.78, 0.96, 0.86, 0.78, 0.78, 0.81]
-  )[k];
+  const y = sport
+    ? front
+      ? 0.51
+      : 0.76
+    : (front
+        ? [0.57, 0.8, 0.62, 0.67, 0.62, 0.7]
+        : [0.78, 0.96, 0.86, 0.78, 0.78, 0.81])[k];
   const ray = new T.Raycaster();
   const points = [],
     indices = [];
@@ -116,3 +146,33 @@ function lens(body: T.Mesh, k: number, front: boolean) {
   return geometry;
 }
 const lamps: T.BufferGeometry[][] = [];
+
+import {
+  texture,
+  materialColor,
+  vec3,
+  mix,
+  materialRoughness,
+} from "three/tsl";
+const sportsBodies = {};
+export function sportsCar(id, body, paint, led, tail) {
+  const { g, lamps } = sportsBodies[id];
+  const rgb = texture(surface("sport" + (4 - id))).rgb;
+  const mask =
+    id === 3
+      ? rgb.r.sub(rgb.b).smoothstep(0.038, 0.25)
+      : rgb.r.smoothstep(0.16, 0.46);
+  const base = rgb.r.mul(1.18).add(0.08);
+  paint.colorNode = mix(rgb, materialColor.rgb.mul(base), mask);
+  paint.roughnessNode = mix(
+    rgb.r.mul(-0.35).add(0.48),
+    materialRoughness,
+    mask,
+  );
+  paint.metalnessNode = mask.mul(0.48).add(0.12);
+  const mesh = new T.Mesh(g, paint);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  body.add(mesh, new T.Mesh(lamps[0], led), new T.Mesh(lamps[1], tail));
+  return mesh;
+}

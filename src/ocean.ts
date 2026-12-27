@@ -49,7 +49,7 @@ export function ocean(scene: T.Scene, renderer, water, atm) {
   mat.forceSinglePass = true;
   const reflection = place(scene, grid, mat);
   reflection.layers.set(1);
-  reflection.frustumCulled = false;
+  reflection.frustumCulled = true;
   reflection.renderOrder = 2;
   const causticMap = lightField();
   const bed = new T.PlaneGeometry(1, 1, 1, 64);
@@ -64,7 +64,7 @@ export function ocean(scene: T.Scene, renderer, water, atm) {
       depthWrite: false,
     }),
   );
-  shelf.frustumCulled = false;
+  shelf.frustumCulled = true;
   shelf.renderOrder = -1;
   causticMap.repeat.set(2, 16);
   let last = -Infinity;
@@ -163,6 +163,7 @@ export function ocean(scene: T.Scene, renderer, water, atm) {
         }
       }
       position.needsUpdate = uv.needsUpdate = true;
+      grid.computeBoundingSphere();
       reflection.visible = true;
     }
     if (o.caustics && atm.sun.intensity > 0.5) {
@@ -187,6 +188,7 @@ export function ocean(scene: T.Scene, renderer, water, atm) {
       (shelf.material as T.MeshBasicMaterial).opacity = clamp(
         atm.sun.intensity * 0.23,
       );
+      bed.computeBoundingSphere();
       shelf.visible = true;
     }
   };

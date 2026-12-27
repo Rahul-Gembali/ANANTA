@@ -8,14 +8,26 @@ import {
   type Driver,
   type defaults,
 } from "./drive.ts";
-import { fleetCar } from "./fleetModels";
+import { vehicleLevels, fleetCar } from "./fleetModels";
 import { playerHulls, trafficHulls, resolve } from "./contact.ts";
 
 // @traffic/lanes — velocities are local to each car. The lane controller
 // returns displaced cars gradually, leaving contact impulses free to move them.
 export function traffic(scene: T.Scene) {
   const fleet: ReturnType<typeof spawn>[] = [];
+  const groups = new Map<number, T.InstancedMesh[]>();
+  const transform = new T.Matrix4();
+  // Fleet physics stays per vehicle. A bounded local pool groups draw calls
+  // by model, including colour variants, rear lights and contact patches.
   function reset() {
+    for (const list of groups.values())
+      for (const m of list) {
+        m.removeFromParent();
+        if (m.name === "head" || m.name === "tail")
+          (m.material as T.Material).dispose();
+        m.dispose();
+      }
+    groups.clear();
     for (const q of fleet) clean(q.obj);
     fleet.length = 0;
   }
@@ -28,10 +40,15 @@ export function traffic(scene: T.Scene) {
         : [2, 5, 1, 3, 0, 4, 5, 2, 3, 1, 4, 0][i % 12];
     const lane = -d * (i % 4 >= 2 ? 6.32 : 2.16);
     const obj = fleetCar(id);
-    scene.add(obj);
     const q = {
       obj,
       id,
+      tier: 0,
+      tint: new T.Color(
+        ["#ffffff", "#ffbb95", "#afcfff", "#d7f2c5", "#ebbbc6"][
+          Math.floor(i / 5) % 5
+        ],
+      ),
       d,
       head: obj.getObjectByName("head") as T.Mesh<
         T.BufferGeometry,
@@ -81,7 +98,7 @@ export function traffic(scene: T.Scene) {
     dt: number,
     t: number,
   ) {
-    const count = o.traffic * 3;
+    const count = o.solo ? 0 : o.traffic * 3;
     while (fleet.length > count) clean(fleet.pop().obj);
     while (fleet.length < count) fleet.push(spawn(fleet.length, road, p));
     for (let i = 0; i < count; i++) {
@@ -153,7 +170,34 @@ export function traffic(scene: T.Scene) {
     }
     if (strongest > 1.25) impact(p, strongest, o.damage);
   }
-  function draw(road: Road, ox: number, os: number, lighting: boolean) {
+  function pool(id, obj, tier) {
+    const key = id + 10 * tier;
+    if (!groups.has(key)) {
+      const list: T.InstancedMesh[] = [];
+      for (const part of obj.children as T.Mesh[]) {
+        part.updateMatrix();
+        const material =
+          part.name === "tail" || part.name === "head"
+            ? new T.MeshBasicMaterial({ side: T.DoubleSide, toneMapped: false })
+            : part.material;
+        const m = new T.InstancedMesh(
+          part.name === "coachwork" ? vehicleLevels[tier][id] : part.geometry,
+          material,
+          30,
+        );
+        m.castShadow = false;
+        m.receiveShadow = part.receiveShadow;
+        m.name = part.name;
+        m.count = 0;
+        list.push(m);
+        scene.add(m);
+      }
+      groups.set(key, list);
+    }
+    return groups.get(key);
+  }
+  function draw(road: Road, ox: number, os: number, lighting: boolean, p) {
+    for (const list of groups.values()) for (const m of list) m.count = 0;
     for (const q of fleet) {
       if (q.head) {
         q.head.visible = lighting;
@@ -164,7 +208,45 @@ export function traffic(scene: T.Scene) {
       }
       q.obj.position.set(q.x - ox, road.y(q.s), os - q.s);
       q.obj.rotation.set(road.pitch(q.s) * Math.cos(q.yaw), -q.yaw, 0, "YXZ");
+      q.obj.updateMatrix();
+      const range = Math.hypot(q.x - p.x, q.s - p.s);
+      q.tier =
+        q.id === 6
+          ? 0
+          : range > (q.tier === 2 ? 148 : 163)
+            ? 2
+            : range > (q.tier === 0 ? 68 : 59)
+              ? 1
+              : 0;
+      const list = pool(q.id, q.obj, q.tier);
+      for (let i = 0; i < list.length; i++) {
+        const m = list[i],
+          part = q.obj.children[i] as T.Mesh;
+        if (!part.visible) continue;
+        part.updateMatrix();
+        m.setMatrixAt(
+          m.count,
+          transform.multiplyMatrices(q.obj.matrix, part.matrix),
+        );
+        if (m.name === "coachwork") m.setColorAt(m.count, q.tint);
+        else if (m.name)
+          m.setColorAt(m.count, (part.material as T.MeshBasicMaterial).color);
+        m.count++;
+      }
     }
+    for (const list of groups.values())
+      for (const m of list) {
+        m.visible = m.count > 0;
+        if (!m.visible) {
+          m.boundingSphere ??= new T.Sphere();
+          m.boundingSphere.makeEmpty();
+          continue;
+        }
+        m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+        m.computeBoundingSphere();
+        m.frustumCulled = true;
+      }
   }
   return { reset, step, draw, fleet };
 }

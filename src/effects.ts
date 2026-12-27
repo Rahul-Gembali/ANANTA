@@ -20,7 +20,7 @@ export function effects(scene: T.Scene) {
     }),
   );
   scene.add(cloud);
-  cloud.frustumCulled = false;
+  cloud.frustumCulled = true;
   const fade = tex(
     canvas(128, 128, (c) => {
       for (let j = 0; j < 128; j++) {
@@ -68,7 +68,7 @@ export function effects(scene: T.Scene) {
       side: T.DoubleSide,
     }),
   );
-  beam.frustumCulled = false;
+  beam.frustumCulled = true;
   function reset() {
     stamp = 0;
     head = 0;
@@ -100,6 +100,7 @@ export function effects(scene: T.Scene) {
         loc.setXYZ(i, m.x - ox, age < 85 ? m.y : -900, os - m.z);
       }
       loc.needsUpdate = true;
+      g.computeBoundingSphere();
       cloud.material.color.set(0xc0dfee);
       cloud.material.opacity = clamp(speed / 135, 0, 0.4);
     }
@@ -120,6 +121,7 @@ export function effects(scene: T.Scene) {
         }
       }
       attr.needsUpdate = true;
+      beam.geometry.computeBoundingSphere();
     }
   }
   return { reset, update };

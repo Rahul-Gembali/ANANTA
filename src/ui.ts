@@ -11,7 +11,7 @@ const desc = [
   "Sea cliffs, palms and open highway",
   "High passes, cut rock and tunnels",
   "Tree-lined roads through the hills",
-  "Explore a sandstone city grid",
+  "Temple roads, heritage markets and modern districts",
   "Golden dunes and wide skies",
   "Snowfields and alpine pines",
   "A continuous tour through five landscapes",
@@ -61,7 +61,7 @@ export function interfaceFor(o: typeof defaults) {
     document.body.classList.toggle("play", play);
     document.body.style.setProperty("--size", String(o.touchSize / 100));
     $("#type").textContent = car.type;
-    $("#index").textContent = "0" + (o.car + 1) + " / 03";
+    $("#index").textContent = "0" + (o.car + 1) + " / 0" + cars.length;
     $("#car").textContent = car.name;
     $("#specs").innerHTML = [
       [car.speed, "km/h"],
@@ -94,6 +94,12 @@ export function interfaceFor(o: typeof defaults) {
         button("weather", "sunset", "Weather and time") +
         button("camera", "camera", "Change camera") +
         button("recover", "reset", "Recover") +
+        button("settings", "settings", "Drive settings") +
+        button(
+          "full",
+          "full",
+          document.fullscreenElement ? "Exit fullscreen" : "Fullscreen",
+        ) +
         button("pause", "pause", "Pause")
       : button("keys", "keys", "Controls") +
         button("sound", o.mute ? "mute" : "sound", "Toggle sound") +
@@ -234,6 +240,8 @@ export function interfaceFor(o: typeof defaults) {
         b("close", "Apply", "primary");
     if (page === "settings")
       html +=
+        row("Solo drive · only my car", "solo") +
+        row("Performance meter", "stats") +
         "<h4>Driving</h4>" +
         row("Handling", "physics", ["Arcade", "Semi-realistic"]) +
         row("Steering response", "steerSpeed") +
@@ -256,6 +264,7 @@ export function interfaceFor(o: typeof defaults) {
         row("Quality", "quality", ["Auto", "Low", "Medium", "High", "Ultra"]) +
         row("Soft sun shadows", "shadows") +
         row("ACES filmic tone mapping", "aces") +
+        row("Volumetric clouds", "clouds") +
         row("Volumetric fog", "volumetric") +
         row("Coastal reflections", "planar") +
         row("Leaf translucency", "transmission") +
@@ -281,7 +290,7 @@ export function interfaceFor(o: typeof defaults) {
         b("save", "Save current preset") +
         b("restore", "Load saved preset") +
         b("default", "Reset preferences") +
-        `<h4>Asset credits</h4><p>Vayu GT adapts <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept" target="_blank" rel="noopener">Car Concept</a> by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Simplified body with replacement materials and wheels. Six traffic models come from Mint. Scenery uses Poly Haven assets. <a href="https://github.com/Rahul-Gembali/ananta-arcade/blob/main/ASSETS.md" target="_blank" rel="noopener">Full credits</a></p>` +
+        `<h4>Asset credits</h4><p>Vayu GT adapts <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept" target="_blank" rel="noopener">Car Concept</a> by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Simplified body with replacement materials and wheels. Two sports cars and six traffic models come from Mint. Temple wheels use a cropped <a href="https://commons.wikimedia.org/wiki/File:Konark_Sun_Temple_Wheel.jpg" target="_blank" rel="noopener">Konark photograph</a> by Amartyabag, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Scenery uses Poly Haven assets. <a href="https://github.com/Rahul-Gembali/ananta-arcade/blob/main/ASSETS.md" target="_blank" rel="noopener">Full credits</a></p>` +
         b("close", "Done", "primary");
     if (page === "keys")
       html +=

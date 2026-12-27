@@ -23,7 +23,39 @@ export function sunCascades(
   sun.parent.add(single);
   sun.shadow.shadowNode = node;
   let signature = "";
-  return (mode) => {
+  single.shadow.autoUpdate = false;
+  let prior = "",
+    lastFov = 0;
+  const lastPos = new T.Vector3(1e6, 0, 0),
+    lastQ = new T.Quaternion(),
+    lastSun = new T.Vector3(),
+    sunDir = new T.Vector3();
+  return (mode, revision, ox, os) => {
+    sunDir.subVectors(sun.position, sun.target.position).normalize();
+    const stamp = [
+      revision,
+      ox,
+      os,
+      mode.quality,
+      sun.castShadow,
+      mode.cascades,
+      cam.aspect,
+      mode.solo,
+      cam.view?.enabled,
+    ].join();
+    const dirty =
+      prior !== stamp ||
+      cam.position.distanceToSquared(lastPos) > 9 ||
+      cam.quaternion.angleTo(lastQ) > 0.045 ||
+      Math.abs(cam.fov - lastFov) > 1.5 ||
+      lastSun.distanceToSquared(sunDir) > 0.00004;
+    if (dirty) {
+      prior = stamp;
+      lastPos.copy(cam.position);
+      lastQ.copy(cam.quaternion);
+      lastSun.copy(sunDir);
+      lastFov = cam.fov;
+    }
     const enabled = mode.cascades && mode.shadows;
     single.visible = !enabled && sun.castShadow;
     sun.visible = !single.visible;
@@ -38,12 +70,17 @@ export function sunCascades(
       single.shadow.bias = sun.shadow.bias;
       single.shadow.normalBias = sun.shadow.normalBias;
     }
-    if (!enabled || !sun.castShadow) return;
+    if (!enabled || !sun.castShadow)
+      return single.visible && dirty
+        ? () => {
+            single.shadow.needsUpdate = true;
+          }
+        : undefined;
     cam.coordinateSystem = renderer.coordinateSystem;
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
     if (node.camera === null) (node as any)._init({ camera: cam, renderer });
-    const key = [cam.fov, cam.aspect, cam.view?.enabled, mode.quality].join();
+    const key = [lastFov, cam.aspect, cam.view?.enabled, mode.quality].join();
     if (key !== signature) {
       const fine = mode.quality === "High" || mode.quality === "Ultra";
       node.lights.forEach((l, i) => {
@@ -61,8 +98,9 @@ export function sunCascades(
       }
       signature = key;
     }
-    // Reuse the previous frame for the six reflection faces. Refresh after
-    // restoring the player so the main camera always sees its shadow.
+    // Cached maps contain static scenery only. Vehicle contact patches track
+    // their parent transforms, independently of the directional shadow atlas.
+    if (!dirty) return;
     return () => node.lights.forEach((l) => (l.shadow.needsUpdate = true));
   };
 }

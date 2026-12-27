@@ -1,10 +1,11 @@
+import { meter } from "./meter";
 import { loadBotany } from "./botany";
 import { lens } from "./lens";
 import "./style.css";
 import { paintProbe } from "./paint";
 import { loadFleet } from "./fleetModels";
 import { tyreSmoke } from "./smoke";
-import { atmosphereVolume } from "./volume";
+
 import { ocean } from "./ocean";
 import { loadAssets } from "./assets";
 import { effects } from "./effects";
@@ -20,6 +21,7 @@ import {
   mix,
   nearest,
   defaults,
+  cars,
   routes,
 } from "./drive.ts";
 import { vehicle } from "./car";
@@ -40,13 +42,14 @@ function read(key) {
 }
 const fresh = () => structuredClone(defaults);
 const o = { ...fresh(), ...read(saved) } as typeof defaults;
-if (
-  !Array.isArray(o.paint) ||
-  o.paint.length !== 3 ||
-  !routes[o.route] ||
-  ![0, 1, 2].includes(o.car)
-)
+if (!Array.isArray(o.paint) || !routes[o.route] || !cars[o.car])
   Object.assign(o, fresh());
+const lastHighway = o.route === 3 ? 0 : o.route;
+o.route = 3;
+function migratePaint() {
+  o.paint = cars.map((car, i) => (car.colors[o.paint[i]] ? o.paint[i] : 0));
+}
+migratePaint();
 function persist(key = saved) {
   try {
     localStorage.setItem(key, JSON.stringify(o));
@@ -95,8 +98,7 @@ async function run() {
     fleet = traffic(scene),
     fx = effects(scene),
     smoke = tyreSmoke(scene);
-  const drawVolume = atmosphereVolume(scene),
-    drawOcean = ocean(scene, renderer, land.water, atm);
+  const drawOcean = ocean(scene, renderer, land.water, atm);
   const compose = lens(renderer, scene, cam);
   const shadows = sunCascades(atm.sun, cam, renderer);
   let player = vehicle(o.car, o.paint[o.car]);
@@ -117,10 +119,11 @@ async function run() {
   const held = new Set<string>(),
     fingers = new Map<number, { x: number; y: number }>(),
     touchKeys = new Map<number, string>();
+  const touch = matchMedia("(pointer:coarse)").matches;
   let height = 0,
     width = 0,
     scale = 0,
-    auto = software ? 0.84 : innerWidth < 700 ? 1.13 : 1.32,
+    auto = software ? 1 : touch ? 1.55 : 1.32,
     low = false,
     frames = 0,
     sample = 0,
@@ -129,7 +132,7 @@ async function run() {
   let carAngle = 0,
     camYaw = p.yaw;
   let lastTime = performance.now();
-  let exitRoute = o.route === 3 ? 0 : o.route;
+  let exitRoute = lastHighway;
   let lastFrame = "";
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
@@ -170,7 +173,9 @@ async function run() {
           (innerWidth * innerHeight),
       ),
     );
-    low = o.quality === "Low" || pixel < 0.88;
+    low =
+      o.quality === "Low" ||
+      (o.quality === "Auto" && (software || pixel <= 1.07));
     if (height === innerHeight && width === innerWidth && scale === pixel)
       return;
     width = innerWidth;
@@ -262,14 +267,17 @@ async function run() {
     }
     if (dialog.open) dialog.close();
     if (a === "drive") setMode(true);
-    if (a === "garage") setMode(false);
+    if (a === "garage") {
+      o.route = 3;
+      setMode(false);
+    }
     if (a === "prev" || a === "next") {
-      o.car = (o.car + (a === "next" ? 1 : 2)) % 3;
+      o.car = (o.car + (a === "next" ? 1 : cars.length - 1)) % cars.length;
       rebuild();
     }
     if (a.startsWith("color")) {
       o.paint[o.car] = Number(a.slice(-1));
-      rebuild();
+      player.paint.color.set(cars[o.car].colors[o.paint[o.car]]);
     }
     if (a.startsWith("setroute")) {
       o.route = Number(a.slice(-1));
@@ -278,7 +286,7 @@ async function run() {
     if (a === "city") {
       o.route = 3;
       setMode(true, true);
-      notify("Welcome to Jaipur City");
+      notify("Welcome to Ananta City");
     }
     if (a === "mist") {
       o.time = 6.6;
@@ -302,7 +310,10 @@ async function run() {
       notify(o.mute ? "Sound off" : "Sound on");
     }
     if (a === "full") {
-      if (document.fullscreenElement) document.exitFullscreen();
+      if (document.fullscreenElement)
+        document
+          .exitFullscreen()
+          .catch(() => notify("Exit fullscreen unavailable"));
       else if (document.documentElement.requestFullscreen)
         document.documentElement
           .requestFullscreen()
@@ -342,6 +353,7 @@ async function run() {
         return;
       }
       Object.assign(o, next);
+      migratePaint();
       rebuild();
       setMode(play);
       notify(a === "default" ? "Defaults restored" : "Preset applied");
@@ -349,6 +361,7 @@ async function run() {
     ui.draw(play);
     persist();
   }
+  document.addEventListener("fullscreenchange", () => ui.draw(play));
   document.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>("[data-act]");
     if (b) act(b.dataset.act);
@@ -370,6 +383,7 @@ async function run() {
         : field.type === "range"
           ? +field.value
           : field.value;
+    if (k === "solo" && o.solo) fleet.reset();
     if (k === "autoLights") lightOverride = null;
     const out = $("#out" + k);
     if (out)
@@ -495,7 +509,9 @@ async function run() {
   canvas.onwheel = (e) => {
     zoom = clamp(zoom + e.deltaY * 0.00055, 0.62, 1.5);
   };
+  const measure = meter();
   function frame(now: number) {
+    measure(now, play && !dialog.open, o.stats);
     const pad = pollPad(act, play, dialog.open);
     if (
       !first &&
@@ -533,6 +549,8 @@ async function run() {
           o.heat,
           o.rays,
           o.blur,
+          o.solo,
+          o.clouds,
           o.quality,
         ].join(",")
     ) {
@@ -550,9 +568,9 @@ async function run() {
         if (o.quality === "Auto") {
           let fps = frames / sample;
           auto = clamp(
-            auto + (fps < 28 ? -0.16 : fps > 53 ? 0.07 : 0),
-            0.67,
-            1.45,
+            auto + (fps < 26 ? -0.1 : fps > 38 ? 0.06 : 0),
+            1,
+            touch ? 1.6 : 1.45,
           );
         }
         frames = sample = 0;
@@ -560,7 +578,13 @@ async function run() {
     }
     resize();
     const w = weather(),
-      mode = { ...o, weather: w, shadows: o.shadows && !low };
+      mode = {
+        ...o,
+        weather: w,
+        mobile: touch,
+        cascades: o.cascades && !(touch && o.quality === "Auto"),
+        shadows: o.shadows && !low,
+      };
     const input = {
       gas: +down("KeyW", "ArrowUp", "KeyI") || pad.gas,
       brake: +down("KeyS", "ArrowDown", "KeyK") || pad.brake,
@@ -605,7 +629,7 @@ async function run() {
     const ox = nearest(p.x, 500),
       os = nearest(p.s, 500);
     land.stream(road, p.x, p.s, ox, os, !play, low, mode, t);
-    if (play) fleet.draw(road, ox, os, lightsOn());
+    if (play) fleet.draw(road, ox, os, lightsOn(), p);
     atm.draw(mode, !play);
     renderer.toneMapping = o.aces ? T.ACESFilmicToneMapping : T.NoToneMapping;
     renderer.toneMappingExposure = 1.08;
@@ -755,19 +779,21 @@ async function run() {
       o.heat,
       o.rays,
       o.blur,
+      o.solo,
+      o.clouds,
       o.quality,
     ].join(",");
     if (first || active || lastFrame !== sig) {
       renderer.updateFrame(dt);
-      const refreshSun = shadows(mode);
+      const refreshSun = shadows(mode, land.revision, ox, os);
       smoke.update(p, road, active ? dt : 0, ox, os, mode, input, atm, low);
       updateSurfaces(atm, mode, low);
       land.light(cam, atm, mode);
       probe(player, mode, atm, play, t, low, road.id);
-      drawVolume(cam, atm, ox, os, t, mode, low, pos, p.yaw, lights && play);
+
       drawOcean(cam, pos, road, p.s, ox, os, t, mode, low, !play);
       refreshSun?.();
-      compose(p, player, atm, mode, t, dt, play, low, ox, os, which);
+      compose(p, player, atm, mode, t, dt, play, low, ox, os, which, lights);
       lastFrame = sig;
     }
     if (first) {

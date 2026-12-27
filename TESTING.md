@@ -8,7 +8,7 @@ Run `npm run build` for a type check and portable build. To smoke-test a new ver
 2. Accelerate, steer, brake, reverse and recover. Verify a collision affects body condition and T restores it.
 3. Open the camera menu, cycle all views and test dragging on the canvas. Try cockpit view with midnight rain and wipers.
 4. Press J. Drive through the city, turn at a crossing and return to the central boulevard to leave the city.
-5. Try each route. Verify that setting traffic to zero removes the vehicles. Disable damage and shadows separately.
+5. Try each route. Turn on Solo drive. Verify that moving traffic and parked autos disappear. Turn Solo off and check the previous traffic density returns. Disable damage and shadows separately.
 6. Save a custom drive in Settings. Make a change, load the preset and reload the page. Check that the saved preferences survived.
 7. Repeat with the WebGL path and with a WebGPU-capable secure context. Confirm the selected backend in Settings. Inspect portrait and landscape controls.
 8. Benchmark real hardware before assigning performance targets. Check memory over a long drive, especially after switching routes, opening the garage and replacing vehicles.
@@ -19,7 +19,7 @@ Cloud verification used Chromium with software adapters. The browser smoke test 
 
 Run `npm test` to check equal-speed contacts, rear-end momentum transfer, oncoming collisions, crossing impacts, glancing blows and separating contacts. The solver uses metres, seconds, radians and kilograms.
 
-For a manual check, select Jaipur City with traffic on. Follow the hatchback in the left lane, then accelerate into it. It should gain speed, show brake lights and remain separated from the player. Repeat with damage turned off. The contact response should remain active. Check a low-speed scrape without steering into the adjacent car again.
+For a manual check, select Ananta City with traffic on. Follow the hatchback in the left lane, then accelerate into it. It should gain speed, show brake lights and remain separated from the player. Repeat with damage turned off. The contact response should remain active. Check a low-speed scrape without steering into the adjacent car again.
 
 Check the recessed shops from a side view. Compare paint reflections in High and Medium, then select Misty dawn and toggle volumetric fog. Some distance haze remains with volumetric fog off. Try the same steps on WebGL and WebGPU.
 
@@ -30,7 +30,18 @@ After building, run `python test/browser.py` with Python Playwright and Chromium
 For a visual pass, check these on High with clear weather in both rendering backends.
 
 1. Drag the garage view across the bonnet. Toggle flakes and reflections individually, looking for fixed glints and a changing reflection of the street.
-2. Hold Space and W for one second on dry pavement. Both rear wheels should spin while the speedometer stays at zero. Release Space and watch the tyre smoke drift behind the car. Switch to rain and check for spray.
+2. Hold Space and W for one second on dry pavement. On the Vayu GT both rear wheels should spin while the speedometer stays at zero. Release Space and watch the tyre smoke drift behind the car. Switch to rain and check for spray.
 3. On Monsoon Forest, approach the sun late in the afternoon. Switch sun shafts and leaf translucency independently. Watch shadows near the car and at the next bend, then switch cascades off and back on.
 4. Compare road cracks with parallax on and off from a low camera. Check exhaust distortion in chase view. At speed, the roadside should blur while the car and instruments stay sharp.
 5. Switch camera, route and quality while moving. Look for a one-frame smear, stale scenery or smoke left behind after teleporting. Check the console for shader errors.
+
+
+## Streaming and performance regression checks
+
+Run `python test/mobile.py` after building to check the portrait layout, driver controls, stored preferences, full screen when supported and the live meter. This test emulates a 390 × 844 touch browser.
+
+Run `npm run dev` and use another shell for `python test/stream.py`. Set `DEV_URL` if the server has a different address from `http://127.0.0.1:5173/`. This Playwright test uses the development-only inspection hook. It checks the city start, disappearing traffic, indexed geometry, frustum flags, finite bounding spheres and automatic resolution at sampled road positions from −148,882 m to 1,234,567 m. The jumps exercise streaming and coordinate rebasing. They do not simulate an uninterrupted journey over the full distance.
+
+Run `python test/benchmark.py` following a production build for the short synchronized WebGL benchmark. An optional file path selects another portable build. See [measurement details](PERFORMANCE.md). Test repeatability with no other renders in progress. Separately, test a long drive on a physical device. The on-screen timing includes the browser's normal frame scheduling.
+
+Use the top fullscreen button in a supported browser. Rotate to portrait and landscape, check the seven top controls and verify touch acceleration. Reload from a highway with an older three-car save and verify Ananta City is selected. Try both added sports cars, including the driver and passenger views.

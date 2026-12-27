@@ -15,6 +15,7 @@ let doc = read("index.html")
 if (doc.includes('src="./assets') || doc.includes('href="./assets'))
   throw Error("Unexpected external dependency");
 for (let pkg of [
+  "meshoptimizer",
   "three",
   "fflate",
   "@fontsource/barlow-condensed",
@@ -26,13 +27,24 @@ for (let pkg of [
     pkg +
     "\n" +
     fs
-      .readFileSync("node_modules/" + pkg + "/LICENSE", "utf8")
+      .readFileSync(
+        "node_modules/" +
+          pkg +
+          (pkg === "meshoptimizer" ? "/LICENSE.md" : "/LICENSE"),
+        "utf8",
+      )
       .replaceAll("--", "—") +
     " -->";
 doc +=
   "\n<!-- " +
   fs.readFileSync("ASSETS.md", "utf8").replaceAll("--", "—") +
   " -->";
+doc = doc.replace(
+  'name="game-bytes" content="0000000000"',
+  'name="game-bytes" content="' +
+    String(Buffer.byteLength(doc)).padStart(10, "0") +
+    '"',
+);
 fs.writeFileSync("dist/ananta-arcade.html", doc);
 fs.mkdirSync("docs", { recursive: true });
 fs.writeFileSync("docs/index.html", doc);

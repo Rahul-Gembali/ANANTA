@@ -1,29 +1,33 @@
+import { treeMeshes } from "./trees";
 import { T, V, shape, tex, canvas } from "./mesh";
+import { plantWidth } from "./planting";
 import { img, surface } from "./assets";
-import { random, rand } from "./drive.ts";
+import { rand } from "./drive.ts";
 import {
   positionWorld,
+  positionLocal,
+  modelWorldMatrix,
+  vec4,
   normalWorld,
   cameraPosition,
   uniform,
   texture,
   vec3,
 } from "three/tsl";
-import { gunzipSync } from "fflate";
+import { decodeModels } from "./codec";
 import groveUrl from "./assets/grove.bin?url";
 
-// Compression stores simplified trunks, canopy cluster positions sampled from
-// the original foliage, and complete small plant meshes in unit-height space.
+// The only imported meshes here are the two low plants.
 let bytes: DataView;
 export async function loadBotany() {
-  const res = await fetch(groveUrl);
-  if (!res.ok) throw Error("Plant data unavailable");
-  const data = gunzipSync(new Uint8Array(await res.arrayBuffer()));
+  const data = await decodeModels(groveUrl);
   bytes = new DataView(data.buffer, data.byteOffset, data.byteLength);
 }
-const light = uniform(V()),
+const eye = uniform(V()),
+  light = uniform(V()),
   power = uniform(0);
-export function transmit(atm, o) {
+export function transmit(atm, o, cam) {
+  eye.value.copy(cam.position);
   light.value.subVectors(atm.sun.position, atm.sun.target.position).normalize();
   power.value =
     o.transmission && o.time > 5.8 && o.time < 18.8
@@ -33,7 +37,8 @@ export function transmit(atm, o) {
 export function foliageMaterial(map: T.Texture, vertexColors = false) {
   const m = new T.MeshLambertNodeMaterial({
     map,
-    alphaTest: 0.32,
+    alphaTest: 0.27,
+    alphaToCoverage: true,
     side: T.DoubleSide,
     vertexColors,
   });
@@ -52,7 +57,7 @@ export function foliageMaterial(map: T.Texture, vertexColors = false) {
   m.userData.keep = true;
   return m;
 }
-export function botany() {
+export function botany(seed: number) {
   let n = 0;
   function count() {
     n += 2;
@@ -80,47 +85,9 @@ export function botany() {
     g.computeVertexNormals();
     return g;
   }
-  function crown(pine: boolean) {
-    const r = random(702),
-      p = [],
-      ix = [],
-      uv = [];
-    const clusters = count();
-    for (let j = 0; j < clusters; j++, n += 12) {
-      const center = V(
-        bytes.getFloat32(n, true),
-        bytes.getFloat32(n + 4, true),
-        bytes.getFloat32(n + 8, true),
-      );
-      const a = j * 2.4 + r() * 0.74;
-      const u = V(Math.cos(a), 0, Math.sin(a)).multiplyScalar(
-        (pine ? 0.085 : 0.123) * (0.8 + r() * 0.5),
-      );
-      const v = V(
-        -Math.sin(a) * 0.32,
-        0.6 + r() * 0.65,
-        Math.cos(a) * 0.32,
-      ).multiplyScalar(0.098);
-      const start = p.length;
-      for (const [i, k] of [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ])
-        p.push(
-          center.clone().addScaledVector(u, i).addScaledVector(v, k).toArray(),
-        );
-      uv.push(0, 0, 1, 0, 1, 1, 0, 1);
-      ix.push(start, start + 1, start + 2, start, start + 2, start + 3);
-    }
-    return shape(p, ix, uv);
-  }
-  const trunk = readMesh(),
-    broad = crown(false),
-    fir = readMesh(),
-    needles = crown(true),
-    fern = readMesh(),
+  const woodsLevels = [0, 1, 2].map((k) => treeMeshes(seed, false, k)),
+    pineLevels = [0, 1, 2].map((k) => treeMeshes(seed, true, k));
+  const fern = readMesh(),
     bush = readMesh();
   const bark = new T.MeshStandardMaterial({
     color: 0x563d2a,
@@ -154,16 +121,23 @@ export function botany() {
     pine = foliageMaterial(surface("pine_sapling_small"));
   const frond = foliageMaterial(surface("fern_02")),
     small = foliageMaterial(surface("shrub_03"));
+  // Use distance from the driving camera even in a reflection pass.
+  for (const mat of [small, frond]) {
+    const p = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz;
+    mat.positionNode = positionLocal.sub(
+      vec3(0, p.sub(eye).length().smoothstep(52, 96).mul(2.2), 0),
+    );
+  }
   function set(parent, geo, material, trees, cast = true) {
     if (!trees.length) return;
     geo.userData.keep = true;
     const mesh = new T.InstancedMesh(geo, material, trees.length),
       dummy = new T.Object3D();
-    trees.forEach(([x, y, z, h], i) => {
+    trees.forEach(([x, y, z, h, kind], i) => {
       const k = rand(x * 31 + z * 9);
       dummy.position.set(x, y, z);
       dummy.rotation.y = k * 6.283;
-      dummy.scale.setScalar(h);
+      dummy.scale.set(h * plantWidth(kind), h, h * plantWidth(kind));
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
       if (material !== bark)
@@ -176,24 +150,45 @@ export function botany() {
     mesh.receiveShadow = true;
     mesh.computeBoundingSphere();
     parent.add(mesh);
+    return mesh;
   }
-  return (parent, trees) => {
+  return (parent, ground, trees) => {
     const woods = trees.filter((q) => q[4] === 0),
       pines = trees.filter((q) => q[4] === 2);
-    const border = trees.filter((q) => q[4] === 1);
-    set(parent, trunk, bark, woods);
-    set(parent, broad, leaves, woods);
-    set(parent, fir, bark, pines);
-    set(parent, needles, pine, pines);
+    const border = trees.filter(
+      (q, i) => q[4] === 1 && rand(q[0] + q[2] * 16 + seed) > 0.42,
+    );
+    const parts = [];
+    for (const [list, variants, leaf] of [
+      [woods, woodsLevels, leaves],
+      [pines, pineLevels, pine],
+    ] as const) {
+      if (!list.length) continue;
+      const stem = set(parent, variants[0][0], bark, list);
+      const canopy = set(parent, variants[0][1], leaf, list);
+      parts.push({ stem, canopy, variants });
+    }
+    let tier = 0;
+    (parent.userData.lods ??= []).push((d) => {
+      const next =
+        d > (tier === 2 ? 211 : 238) ? 2 : d > (tier === 0 ? 130 : 113) ? 1 : 0;
+      if (next === tier) return;
+      tier = next;
+      for (const { stem, canopy, variants } of parts) {
+        [stem.geometry, canopy.geometry] = variants[tier];
+        stem.computeBoundingSphere();
+        canopy.computeBoundingSphere();
+      }
+    });
     set(
-      parent,
+      ground,
       fern,
       frond,
       border.filter((_, i) => i % 2 === 0),
       false,
     );
     set(
-      parent,
+      ground,
       bush,
       small,
       border.filter((_, i) => i % 2 !== 0),

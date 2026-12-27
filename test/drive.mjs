@@ -67,8 +67,8 @@ test("two handling modes cover over 100 km each, crossing many floating origin s
     assert.ok(p.damage <= 1);
   }
 });
-test("all three vehicles stay within their electronic limit", () => {
-  for (let [car, max] of [296, 328, 243].entries()) {
+test("all five vehicles stay within their electronic limit", () => {
+  for (let [car, max] of [296, 328, 243, 342, 356].entries()) {
     const r = new Road(),
       p = initial(r);
     for (let i = 0; i < 5000; i++) {

@@ -13,6 +13,7 @@
     "@fontsource/noto-sans-devanagari": "^6.0.0",
     "@fontsource/space-grotesk": "5.2.10",
     "fflate": "^0.8.4",
+    "meshoptimizer": "^0.24.0",
     "three": "0.188.0"
   },
   "devDependencies": {

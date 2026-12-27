@@ -1,5 +1,5 @@
 import { T, tex, place, metal, basic, shape, box, decal } from "./mesh";
-import { gunzipSync } from "fflate";
+import { decodeModels } from "./codec";
 import carUrl from "./assets/vayu.bin?url";
 const sources = import.meta.glob("./assets/*.webp", {
   eager: true,
@@ -13,9 +13,7 @@ export async function loadAssets() {
   await Promise.all([
     document.fonts.load('700 32px "Noto Sans Devanagari"', "जयपुर"),
     (async () => {
-      const r = await fetch(carUrl);
-      if (!r.ok) throw Error("Vehicle unavailable");
-      const bytes = gunzipSync(new Uint8Array(await r.arrayBuffer()));
+      const bytes = await decodeModels(carUrl);
       carData = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     })(),
     ...Object.entries(sources).map(async ([k, url]) => {
@@ -26,12 +24,17 @@ export async function loadAssets() {
     }),
   ]);
 }
+const surfaces = new Map<string, T.Texture>();
 export function surface(key: string, color = true) {
+  const id = key + String(color);
+  if (surfaces.has(id)) return surfaces.get(id);
   const t = new T.Texture(img(key));
   t.needsUpdate = true;
   t.wrapS = t.wrapT = T.RepeatWrapping;
   t.anisotropy = 4;
   t.colorSpace = color ? T.SRGBColorSpace : T.NoColorSpace;
+  t.userData.keep = true;
+  surfaces.set(id, t);
   return t;
 }
 export function pbr(key: string, strength: number, vertexColors = false) {

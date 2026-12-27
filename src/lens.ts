@@ -1,3 +1,4 @@
+import { airPass } from "./volume";
 import { T, V } from "./mesh";
 import { clamp } from "./drive.ts";
 import {
@@ -32,17 +33,19 @@ export function lens(
   const hdr = gpu || !!gl.getExtension("EXT_color_buffer_float");
   const aa =
     innerWidth * innerHeight < 1600000 &&
-    !matchMedia("(pointer:coarse)").matches;
+    (!matchMedia("(pointer:coarse)").matches ||
+      innerWidth * innerHeight < 460000);
   const view = pass(scene, camera, { samples: aa ? 4 : 0 });
   const sharp = uniform(0).onObjectUpdate(({ object }) =>
     object?.userData.hero ? 1 : 0,
   );
-  const buffers = mrt({ output, flow: vec4(velocity, sharp, output.a) });
-  buffers.setBlendMode("flow", buffers.getBlendMode("output"));
+  const buffers = mrt({ output, velocity: vec4(velocity, sharp, output.a) });
+  buffers.setBlendMode("velocity", buffers.getBlendMode("output"));
   view.setMRT(buffers);
   const rgb = view.getTextureNode(),
-    motion = view.getTextureNode("flow"),
+    motion = view.getTextureNode("velocity"),
     depth = view.getTextureNode("depth");
+  const air = airPass(camera, depth);
   const blur = uniform(0),
     clock = uniform(0),
     rays = uniform(0),
@@ -78,7 +81,7 @@ export function lens(
       .mul(vec2(0.5, -0.5))
       .mul(blur)
       .mul(protectedPixel.oneMinus())
-      .clamp(-0.043, 0.043);
+      .clamp(-0.014, 0.014);
     If(dot(shift, shift).greaterThan(0.000001), () => {
       const total = float(1).toVar();
       Loop(6, ({ i }) => {
@@ -118,15 +121,21 @@ export function lens(
           .mul(protectedPixel.oneMinus()),
       );
     });
-    return vec4(color, 1);
+    return vec4(air.blend(st, color), 1);
   })();
   const pipe = new T.RenderPipeline(renderer, composite);
+  const lite = pass(scene, camera, { samples: 0 });
+  const liteAir = airPass(camera, lite.getTextureNode("depth"));
+  const litePipe = new T.RenderPipeline(
+    renderer,
+    Fn(() => vec4(liteAir.blend(uv(), lite.getTextureNode().rgb), 1))(),
+  );
   let prev = "",
     lastTone = -1;
   const aim = V(),
     forward = V(),
     tail = V();
-  function draw(p, car, atm, mode, t, dt, play, low, ox, os, which) {
+  function draw(p, car, atm, mode, t, dt, play, low, ox, os, which, lights) {
     const signature = [
       mode.route,
       play,
@@ -136,7 +145,7 @@ export function lens(
       mode.car,
       camera.aspect,
     ].join();
-    if (!play || low || !hdr || (!mode.blur && !mode.heat && !mode.rays)) {
+    if (!play || !hdr || (low && !mode.volumetric && !mode.clouds)) {
       prev = "";
       renderer.render(scene, camera);
       return;
@@ -145,11 +154,23 @@ export function lens(
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     camera.getWorldDirection(forward);
+    if (low || (mode.mobile && mode.quality === "Auto")) {
+      prev = "";
+      liteAir.update(renderer, p, atm, mode, t, ox, os, lights);
+      litePipe.render();
+      return;
+    }
+    air.update(renderer, p, atm, mode, t, ox, os, lights);
     clock.value = t;
     aspect.value = camera.aspect;
     blur.value =
-      prev === signature && mode.blur
-        ? clamp(0.009 / Math.max(dt, 0.009), 0.14, 0.75)
+      prev === signature &&
+      mode.blur &&
+      Math.abs(p.v) > 5 &&
+      dt > 0 &&
+      dt < 0.08
+        ? clamp(0.0045 / Math.max(dt, 0.009), 0.045, 0.42) *
+          clamp((Math.abs(p.v) - 5) / 20)
         : 0;
     prev = signature;
     aim.subVectors(atm.sun.position, atm.sun.target.position).normalize();

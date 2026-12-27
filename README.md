@@ -2,7 +2,7 @@
 
 **[Play Ananta Arcade on GitHub Pages](https://rahul-gembali.github.io/ananta-arcade/)**
 
-A single-player browser driving game with an original Indian-inspired city, five road environments and a mixed Grand Tour. The game combines a licensed concept car, six textured traffic models, photographed materials, skies and foliage with procedural architecture, roads, two original cars and synthesized engine audio. See [asset sources and licences](ASSETS.md). The game needs no sign-in, remote models, Blender installation or API key.
+A single-player browser driving game with an original Indian-inspired city, five road environments and a mixed Grand Tour. The game combines five playable cars, six textured traffic models, photographed materials, skies and foliage with procedural architecture, roads and synthesized engine audio. See [asset sources and licences](ASSETS.md). The game needs no sign-in, remote models, Blender installation or API key.
 
 ![The Vayu GT in the Jaipur market](screenshots/jaipur.webp)
 
@@ -10,11 +10,13 @@ A single-player browser driving game with an original Indian-inspired city, five
 
 For offline play, download **docs/index.html** and open it in a recent desktop browser. If your phone's file viewer displays source or blocks scripts, use a web server and open the game in the browser. The static build in dist also works on hosting under a subdirectory. WebGPU requires a compatible browser, graphics adapter and secure context. The default path falls back to WebGL 2. Append `?webgl` to the URL to force WebGL 2.
 
-Choose a car with the arrows, select paint and drag to inspect it. Choose Route or Conditions before starting. Open Settings from the garage or during a paused drive to tune traffic, steering, handling, graphics, audio and camera behaviour. Choosing a different route resets the vehicle's position. Returning to the garage starts a new trip. Your last settings and a separate saved drive preset use local browser storage when available.
+Choose a car with the arrows, select paint and drag to inspect it. Choose Route or Conditions before starting. Open Settings from the top bar in the garage or while driving to tune traffic, steering, handling, graphics, audio and camera behaviour. Choosing a different route resets the vehicle's position. Returning to the garage starts a new trip. Your last settings and a separate saved drive preset use local browser storage when available.
 
-New players start in Jaipur City. Follow the central boulevard north through the sandstone gate to enter your previous highway, initially Konkan Coast. The south exit starts Grand Tour. Each exit changes scenes and carries over the car, damage and trip distance. Press J or use Return to city in the pause menu to teleport back.
+Each session opens in **Ananta City**. Take the diagonal beside the gate for a curved route between the old market district and the glass towers. Look for stepped Odisha-inspired temples with carved chariot wheels and four-towered pavilions inspired by the Deccan. Follow the central boulevard north through the sandstone gate to enter your previous highway, initially Konkan Coast. The south exit starts Grand Tour. Each exit changes scenes and carries over the car, damage and trip distance. Press J or use Return to city in the pause menu to teleport back.
 
-Grand Tour streams 80 m road sections in both directions. The first landscape change comes after 960 m and the rest follow every 1.2 km. Every 6 km includes coast, mountains, forest, desert and snow. To reproduce a journey, use the same Highway seed in Choose route and select the same route. Existing players keep their saved route until they choose another one.
+Grand Tour streams 80 m road sections in both directions. The first landscape change comes after 960 m and the rest follow every 1.2 km. Every 6 km includes coast, mountains, forest, desert and snow. To reproduce a journey, use the same Highway seed in Choose route and select the same route. Roadside temples, stalls, water towers, cafés, dhabas and lodges are separated by at least 400 m. The city remains the default on reload.
+
+**Solo drive** at the top of Settings hides traffic and parked rickshaws while retaining the selected density. The fullscreen button works in browsers that support it. The small performance meter shows FPS, milliseconds per frame and download size. The numbers pause in the garage and menus. See [performance measurements](PERFORMANCE.md).
 
 | Action | Keyboard or mouse |
 | --- | --- |
@@ -31,7 +33,7 @@ Grand Tour streams 80 m road sections in both directions. The first landscape ch
 | City / garage | J / G |
 | Instruments / pause | U / Esc or P |
 
-**Touch** — Hold GAS or BRAKE, use the arrows or tilt on supported devices, drag the view and pinch to zoom. Hold BRAKE after stopping to reverse. Use the top buttons for routes, weather, views, recovery and pause. Landscape mode gives more room for controls.
+**Touch** — Hold GAS or BRAKE, use the arrows or tilt on supported devices, drag the view and pinch to zoom. Hold BRAKE after stopping to reverse. Use the top buttons for routes, weather, views, recovery, settings, fullscreen and pause. Landscape mode gives more room for controls.
 
 **Standard gamepad** — Use left stick and triggers, X for the handbrake, A to start or cycle views, B to recover, Start to pause, and shoulder buttons for indicators. Standard mappings and device permissions vary.
 
@@ -52,7 +54,7 @@ See CODEMAP.md for the feature index and TESTING.md for test coverage. Third-par
 
 ## Scope
 
-This playable build uses a stylized fictional landscape and simplified vehicle dynamics. The garage performance figures are fictional vehicle specifications. A fixed-step motion model approximates tire slip, weight transfer, steering assistance and gears. Cosmetic damage deforms parts of the body and draws cracks. Traffic uses lane-following and timed crossings. A 100 Hz contact solver tests oriented rectangles for the player and traffic, separates overlapping hulls and transfers speed according to mass, contact direction and closing speed. Damage cooldown does not disable collision response. This is an arcade model. It approximates tire slip, glancing blows and rotation, and can produce unusual motion in crowded pileups. Traffic wheels are part of the static car meshes. The city is a fictional grid inspired by Jaipur. Roadside establishments are scenery.
+This playable build uses a stylized fictional landscape and simplified vehicle dynamics. The garage performance figures are fictional vehicle specifications. A fixed-step motion model approximates tire slip, weight transfer, steering assistance and gears. Cosmetic damage deforms parts of the body and draws cracks. Traffic uses lane-following and timed crossings. A 100 Hz contact solver tests oriented rectangles for the player and traffic, separates overlapping hulls and transfers speed according to mass, contact direction and closing speed. Damage cooldown does not disable collision response. This is an arcade model. It approximates tire slip, glancing blows and rotation, and can produce unusual motion in crowded pileups. The Agni RS, Vajra E and traffic models use wheels baked into their body meshes. The Vayu GT, Tejas R and Arka X have animated wheels. Traffic follows the principal avenues. The eight curved connections are open to the driver. Roadside establishments are scenery.
 
 The cockpit uses a dashboard overlay. High and Ultra capture the surrounding streets in a 128-pixel cube map for the player car. The lighter driving modes use a prefiltered sky. Coastal water adds a reduced-resolution mirrored camera. Weather and sky simulation are approximate. The road streams in chunks on the main thread and a fast drive may reveal distant geometry loading. The game runs entirely in the browser without an account or multiplayer server. Multiplayer, motorcycles, full mechanical damage, fully modeled interiors and native-quality ray-traced rendering are outside this build.
 
@@ -60,7 +62,7 @@ The cockpit uses a dashboard overlay. High and Ultra capture the surrounding str
 
 Use **Settings → Graphics → High** or **Ultra** for local paint reflections and sharper sun shadows. In **Conditions**, choose **Misty dawn** to try layered mist and headlight scattering. Adjust **Mist density** independently. Ultra caps resolution at 8.4 million pixels. Use Auto if frame rate drops.
 
-![Misty dawn in Jaipur](screenshots/misty-dawn.webp)
+![Misty dawn in Ananta City](screenshots/misty-dawn.webp)
 
 | Technique | Implementation |
 | --- | --- |
@@ -73,7 +75,8 @@ Use **Settings → Graphics → High** or **Ultra** for local paint reflections 
 | Planar reflection | Mirrored camera with a rippled ocean grid |
 | Water caustics approximation | Animated cellular light field on a shallow submerged shelf |
 | Fresnel rim light | Angle-dependent specular response on clearcoat paint |
-| Volumetric fog | Depth-tested slices of moving 3D mist plus distance haze |
+| Volumetric fog | Half-resolution mist with depth-aware reconstruction and distance haze |
+| Volumetric clouds | Sunlit 3D density field with wind and a separate toggle |
 | Metallic flakes | View-dependent glints anchored in the paint under the clearcoat |
 | Local reflections | Periodic six-face world capture on High and Ultra, excluding the player |
 | Parallax occlusion | Up to 12 height samples and a refined UV intersection on nearby roads |
@@ -88,7 +91,7 @@ Use **Settings → Graphics → High** or **Ultra** for local paint reflections 
 
 For a quick test, choose Monsoon Forest in clear late-afternoon light. Hold throttle and handbrake together to spin up the engine and see smoke. In rain or storms the tyres kick up spray instead. Turn towards the sun to catch light through the trees.
 
-Low and reduced Auto quality skip cascades, road parallax, sun shafts, motion blur and heat distortion. Low graphics also reduces mist sampling and disables directional shadows. Screen-space effects can lose detail at the edge of the view. Parallax changes surface shading, leaving tyre contact and road geometry intact. Motion, fog and reflections can be adjusted in Settings and Conditions. The water and leaf effects approximate optical phenomena without simulating individual light paths.
+Low and reduced Auto quality skip cascades, road parallax, sun shafts, motion blur and heat distortion. Low disables directional shadows. Touch Auto uses the lightweight atmosphere pass. Full atmospheric effects require WebGPU or WebGL 2 with floating-point colour targets. Screen-space effects can lose detail at the edge of the view. Parallax changes surface shading, leaving tyre contact and road geometry intact. Motion, fog and reflections can be adjusted in Settings and Conditions. The water and leaf effects approximate optical phenomena without simulating individual light paths.
 
 ## GitHub Pages
 

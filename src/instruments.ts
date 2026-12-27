@@ -1,3 +1,4 @@
+import { avenues, avenuePath } from "./districts.ts";
 import { clamp, nearest, rand, biome, routes } from "./drive.ts";
 import { $, format } from "./ui";
 export function instruments() {
@@ -67,7 +68,13 @@ export function instruments() {
       map.strokeStyle = "#8593a2";
       map.lineWidth = 20;
       map.beginPath();
-      if (road.city)
+      if (road.city) {
+        for (const [block, k] of avenues) {
+          const [x, y] = block.split(",").map(Number);
+          map.moveTo(x * 112 - p.x, p.s - y * 112 - (k > 0 ? 0 : 112));
+          for (const [u, v] of avenuePath(k))
+            map.lineTo(x * 112 + u - p.x, p.s - y * 112 - v);
+        }
         for (let j = -2; j <= 2; j++) {
           let x = nearest(p.x) - p.x + j * 112,
             y = nearest(p.s) - p.s + j * 112;
@@ -76,7 +83,7 @@ export function instruments() {
           map.moveTo(-240, -y);
           map.lineTo(240, -y);
         }
-      else
+      } else
         for (let j = -230; j <= 230; j += 5)
           map.lineTo(road.x(p.s + j) - p.x, -j);
       map.stroke();

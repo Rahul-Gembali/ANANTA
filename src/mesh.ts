@@ -107,24 +107,25 @@ export function decal(
     z,
   );
 }
+const patch = new T.PlaneGeometry(1, 1);
+patch.userData.keep = true;
+let shadowMat: T.MeshBasicMaterial;
 export function shade(p, w, h, y = 0.018) {
-  let map = tex(
-    canvas(128, 128, (c) => {
-      let g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
-      g.addColorStop(0, "#000f");
-      g.addColorStop(0.55, "#000c");
-      g.addColorStop(1, "#0000");
-      c.fillStyle = g;
-      c.fillRect(0, 0, 128, 128);
-    }),
-  );
-  const m = place(
-    p,
-    new T.PlaneGeometry(w, h),
-    basic(0x15121e, { map, transparent: true, depthWrite: false }),
-    0,
-    y,
-  );
+  if (!shadowMat) {
+    let map = tex(
+      canvas(128, 128, (c) => {
+        let g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+        g.addColorStop(0, "#000f");
+        g.addColorStop(0.55, "#000c");
+        g.addColorStop(1, "#0000");
+        c.fillStyle = g;
+        c.fillRect(0, 0, 128, 128);
+      }),
+    );
+    shadowMat = basic(0x15121e, { map, transparent: true, depthWrite: false });
+    shadowMat.userData.keep = true;
+  }
+  const m = place(p, patch, shadowMat, 0, y, 0, w, h, 1);
   m.rotation.x = -Math.PI / 2;
   return m;
 }
@@ -143,7 +144,7 @@ export function clean(root: T.Object3D) {
   });
   for (let g of geos) g.dispose();
   for (let m of mats) {
-    (m as any).map?.dispose();
+    if (!(m as any).map?.userData.keep) (m as any).map?.dispose();
     m.dispose();
   }
   root.removeFromParent();

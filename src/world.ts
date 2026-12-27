@@ -1,3 +1,8 @@
+import { indexCorners, compact, cornerCounts } from "./packing";
+import { avenues, waypoint } from "./districts.ts";
+import { plaza, stop } from "./landmarks";
+import { Instances } from "./instances";
+import { cityPlant, plantRadius, setback } from "./planting";
 import { asphalt } from "./surfaceFX";
 import { gate, market, garlands, trafficAuto } from "./heritage";
 import { groveKit } from "./groves";
@@ -48,33 +53,14 @@ class Batch {
     this.tri(c, d, a, color);
   }
   geo(geo: T.BufferGeometry, x, y, z, w, h, d, col, ang = 0, lean = 0) {
-    const sin = Math.sin(ang),
-      cos = Math.cos(ang),
-      a = geo.attributes.position,
-      n = geo.attributes.normal,
-      ix = geo.index;
-    let t = this.paint.set(col);
-    for (let j = 0; j < (ix?.count || a.count); j++) {
-      const i = ix ? ix.getX(j) : j,
-        X = a.getX(i) * w + a.getY(i) * lean,
-        Z = a.getZ(i) * d;
-      this.pos.push(
-        x + X * cos - Z * sin,
-        y + a.getY(i) * h,
-        z + Z * cos + X * sin,
-      );
-      this.norm.push(
-        n.getX(i) * cos - n.getZ(i) * sin,
-        n.getY(i),
-        n.getZ(i) * cos + n.getX(i) * sin,
-      );
-      this.colors.push(t.r, t.g, t.b);
-    }
+    this.instances.add(geo, x, y, z, w, h, d, col, ang, lean);
   }
+  instances = new Instances();
   box(x, y, z, w, h, d, col, ang = 0) {
     this.geo(boxGeo, x, y, z, w, h, d, col, ang);
   }
   build(group, m, shadow = true) {
+    this.instances.build(group, m, shadow);
     if (!this.pos.length) return;
     let g = new T.BufferGeometry();
     for (let [key, data] of Object.entries({
@@ -94,16 +80,63 @@ class Batch {
       }
       g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
     }
-    g.computeBoundingSphere();
-    let mesh = place(group, g, m);
+    let mesh = place(group, indexCorners(g), m);
+    compact(mesh);
     mesh.castShadow = shadow;
     mesh.receiveShadow = shadow;
     return mesh;
   }
 }
-const rockShape = new T.DodecahedronGeometry(1, 1);
+const rockShape = indexCorners(new T.DodecahedronGeometry(1, 1));
+indexCorners(leafGeo);
 const cone = new T.ConeGeometry(1, 1, 8),
   dome = new T.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+// One indexed palm crown per world seed. Sharing the fronds keeps the
+// streaming cost independent of the number of palms along a coastal bend.
+function palmCrown(seed: number) {
+  const b = new Batch(),
+    r = random(seed * 191 + 9);
+  for (let k = 0; k < 13; k++) {
+    const a = k * 2.4,
+      len = 2.4 + r() * 2.45,
+      raise = (k % 3) * 0.41 - 0.18;
+    function pt(t: number, d = 0): P {
+      return [
+        len * t * Math.cos(a) + d * Math.sin(a),
+        len * (raise * t - 0.63 * t * t + 0.56 * t) + Math.abs(d) * -0.62,
+        len * t * Math.sin(a) - d * Math.cos(a),
+      ];
+    }
+    let color = [0x365830, 0x30492b, 0x597431, 0x355643][k % 4];
+    for (let j = 0; j < 8; j++) {
+      let v = j / 8,
+        t = v + 0.13,
+        w = Math.sin(v * 3.14) * 0.34 + 0.065;
+      for (let side of [-1, 1])
+        b.quad(
+          pt(v),
+          pt(t),
+          pt(t + 0.08, side * w * 0.76),
+          pt(v + 0.04, side * w),
+          color,
+        );
+    }
+  }
+
+  const g = new T.BufferGeometry();
+  for (const [name, a] of Object.entries({
+    position: b.pos,
+    normal: b.norm,
+    color: b.colors,
+  }))
+    g.setAttribute(name, new T.Float32BufferAttribute(a, 3));
+  indexCorners(g);
+  const m = new T.Mesh(g);
+  compact(m);
+  return m;
+}
+let crown: T.Mesh,
+  palmSeed = -1;
 function palm(b: Batch, x, y, z, r, scale = 1) {
   const h = (7 + r() * 7) * scale,
     lean = (r() - 0.5) * 3;
@@ -121,35 +154,24 @@ function palm(b: Batch, x, y, z, r, scale = 1) {
   );
   x += lean;
   y += h;
-  for (let k = 0; k < 13; k++) {
-    const a = k * 2.4,
-      len = (2.4 + r() * 2.45) * scale,
-      raise = (k % 3) * 0.41 - 0.18;
-    function pt(t: number, d = 0): P {
-      return [
-        x + len * t * Math.cos(a) + d * Math.sin(a),
-        y + len * (raise * t - 0.63 * t * t + 0.56 * t) + Math.abs(d) * -0.62,
-        z + len * t * Math.sin(a) - d * Math.cos(a),
-      ];
-    }
-    let color = [0x365830, 0x30492b, 0x597431, 0x355643][k % 4];
-    for (let j = 0; j < 8; j++) {
-      let v = j / 8,
-        t = v + 0.13,
-        w = (Math.sin(v * 3.14) * 0.34 + 0.065) * scale;
-      for (let side of [-1, 1])
-        b.quad(
-          pt(v),
-          pt(t),
-          pt(t + 0.08, side * w * 0.76),
-          pt(v + 0.04, side * w),
-          color,
-        );
-    }
-  }
+
+  const angle = r() * Math.PI * 2,
+    size = scale * (0.9 + 0.1 * r());
+  const { position: c, scale: q } = crown;
+  b.geo(
+    crown.geometry,
+    x + size * (Math.cos(angle) * c.x - Math.sin(angle) * c.z),
+    y + size * c.y,
+    z + size * (Math.sin(angle) * c.x + Math.cos(angle) * c.z),
+    q.x * size,
+    q.y * size,
+    q.z * size,
+    0xffffff,
+    angle,
+  );
 }
 function tree(b: Batch, x, y, z, r, snow = false) {
-  const h = 6 + r() * 9;
+  const h = 6 + r() * 6.4;
   b.plants.push([x, y - 0.14, z, h, snow ? 2 : 0]);
 }
 function pavilion(b: Batch, x, y, z, w, ochre = 0xbf6039) {
@@ -227,90 +249,104 @@ function tea(group, b: Batch, x, y, z, which = 0) {
     "#ffeda8",
   );
 }
-function cityCell(group, b: Batch, lit: Batch, i, j) {
-  let r = random(87 * i + j * 145),
+function cityCell(group, b: Batch, lit: Batch, i, j, seed) {
+  let r = random(87 * i + j * 145 + seed * 617),
     k = Math.abs(i * 7 + j * 3);
-  b.stone.box(56, 0.087, -56, 92, 0.18, 92, 0xe4d1cc);
-  const center = (i === 0 || i === -1) && Math.abs(j + 0.5) < 2;
-  if (center) {
-    const side = i === 0 ? 1 : -1;
-    for (let n = 0; n < 6; n++)
-      market(
-        group,
-        b,
-        lit,
-        side,
-        -21 - 14 * n,
-        (n + (side < 0 ? 2 : 0) + 6 + j) % 6,
-      );
-    if (i === 0 && (j === 0 || j === -1)) {
+  const kind = avenues.get(i + "," + j);
+  if (kind) {
+    plaza(group, b, lit, kind, i, j);
+    if (i === 0 && j === 0) {
       gate(group, b, lit, 0, 0, -55, pavilion);
-      for (let s of [-26, -37, -77, -89]) garlands(b, lit, s);
-      for (let d of [-1, 1]) {
-        const tuk = new T.Group();
-        trafficAuto(tuk);
-        tuk.position.set(d * 10.97, 0.18, d < 0 ? -21 : -33);
-        tuk.rotation.y = d < 0 ? -0.1 : Math.PI;
-        group.add(tuk);
-      }
+      for (const z of [-27, -39, -76]) garlands(b, lit, z);
     }
-  }
-  for (let d = 10; d < 102; d += 2) {
-    const k = d % 4 === 0 ? 0xf3cf92 : 0x393435;
-    b.box(10.18, 0.19, -d - 1, 0.34, 0.235, 2, k);
-    b.box(101.82, 0.19, -d - 1, 0.34, 0.235, 2, k);
-    b.box(d + 1, 0.19, -10.18, 2, 0.235, 0.34, k);
-    b.box(d + 1, 0.19, -101.82, 2, 0.235, 0.34, k);
-  }
-  for (let a = 0; a < 2; a++)
-    for (let v = 0; v < 2; v++) {
-      let x = 34 + a * 44,
-        z = -34 - v * 44;
-      if ((i === 0 && j === 0 && !a && !v) || r() < 0.19) {
-        palace(b, x, z);
-        continue;
-      }
-      if (r() < 0.2) {
-        tea(group, b, x, 0.18, z, k % 2);
-        continue;
-      }
-      const H = 11 + Math.floor(r() * 10) * 4,
-        glass = r() > 0.52;
-      // Set the curtain wall behind structural fins and projecting floor slabs.
-      const face = glass ? 0xb8c6cb : [0xd18d5b, 0xd57649, 0xffd399][k % 3];
-      b.stone.box(x, H / 2, z, 27, H, 27, glass ? 0x989aab : 0xffd5ab);
-      b.box(x, H, z, 30, 0.66, 30, face);
-      b.box(x, H + 1.1, z, 13, 2.3, 14, 0x747373);
-      b.geo(rodGeo, x + 6, H + 1.67, z + 6, 1.84, 3.25, 1.84, 0x363d46);
-      for (let h = 2; h < H; h += 4) {
-        b.box(x, h + 1.42, z, 29.9, 0.36, 29.9, face);
-        b.box(x, h + 1.09, z, 29.24, 0.28, 29.24, 0x684c41);
-        for (let sign of [-1, 1]) {
-          const wall = r() < 0.16 ? lit : b.glass;
-          const tint = wall === lit ? 0xf7be7b : glass ? 0x5e8199 : 0x394555;
-          wall.box(x, h - 0.2, z + sign * 13.6, 27, 2.52, 0.17, tint);
-          wall.box(x + sign * 13.6, h - 0.2, z, 0.17, 2.52, 27, tint);
-          if (!glass && h > 2) {
-            b.box(x, h - 0.64, z + sign * 14.76, 27, 0.55, 0.17, face);
-            b.box(x + sign * 14.76, h - 0.64, z, 0.17, 0.55, 27, face);
-          }
+  } else {
+    b.stone.box(56, 0.087, -56, 92, 0.18, 92, 0xe4d1cc);
+    const center = (i === 0 || i === -1) && Math.abs(j + 0.5) < 2;
+    if (center) {
+      const side = i === 0 ? 1 : -1;
+      for (let n = 0; n < 6; n++)
+        market(
+          group,
+          b,
+          lit,
+          side,
+          -21 - 14 * n,
+          (n + (side < 0 ? 2 : 0) + 6 + j) % 6,
+        );
+      if (i === 0 && (j === 0 || j === -1)) {
+        gate(group, b, lit, 0, 0, -55, pavilion);
+        for (let s of [-26, -37, -77, -89]) garlands(b, lit, s);
+        for (let d of [-1, 1]) {
+          const tuk = new T.Group();
+          trafficAuto(tuk);
+          tuk.position.set(d * 10.97, 0.18, d < 0 ? -21 : -33);
+          tuk.rotation.y = d < 0 ? -0.1 : Math.PI;
+          group.add(tuk);
+          (group.userData.parked ??= []).push(tuk);
         }
       }
-      for (let d = -13.5; d <= 13.5; d += 3.375) {
-        b.box(x + d, H / 2, z, 0.34, H, 29.2, face);
-        b.box(x, H / 2, z + d, 29.2, H, 0.34, face);
+    }
+    for (let d = 10; d < 102; d += 2) {
+      const k = d % 4 === 0 ? 0xf3cf92 : 0x393435;
+      b.box(10.18, 0.19, -d - 1, 0.34, 0.235, 2, k);
+      b.box(101.82, 0.19, -d - 1, 0.34, 0.235, 2, k);
+      b.box(d + 1, 0.19, -10.18, 2, 0.235, 0.34, k);
+      b.box(d + 1, 0.19, -101.82, 2, 0.235, 0.34, k);
+    }
+    for (let a = 0; a < 2; a++)
+      for (let v = 0; v < 2; v++) {
+        let x = 34 + a * 44,
+          z = -34 - v * 44;
+        if ((i === 0 && j === 0 && !a && !v) || r() < 0.19) {
+          palace(b, x, z);
+          continue;
+        }
+        if (r() < 0.2) {
+          tea(group, b, x, 0.18, z, k % 2);
+          continue;
+        }
+        const H = 11 + Math.floor(r() * 10) * 4,
+          glass = r() > 0.52;
+        // Set the curtain wall behind structural fins and projecting floor slabs.
+        const face = glass ? 0xb8c6cb : [0xd18d5b, 0xd57649, 0xffd399][k % 3];
+        b.stone.box(x, H / 2, z, 27, H, 27, glass ? 0x989aab : 0xffd5ab);
+        b.box(x, H, z, 30, 0.66, 30, face);
+        b.box(x, H + 1.1, z, 13, 2.3, 14, 0x747373);
+        b.geo(rodGeo, x + 6, H + 1.67, z + 6, 1.84, 3.25, 1.84, 0x363d46);
+        for (let h = 2; h < H; h += 4) {
+          b.box(x, h + 1.42, z, 29.9, 0.36, 29.9, face);
+          b.box(x, h + 1.09, z, 29.24, 0.28, 29.24, 0x684c41);
+          for (let sign of [-1, 1]) {
+            const wall = r() < 0.16 ? lit : b.glass;
+            const tint = wall === lit ? 0xf7be7b : glass ? 0x5e8199 : 0x394555;
+            wall.box(x, h - 0.2, z + sign * 13.6, 27, 2.52, 0.17, tint);
+            wall.box(x + sign * 13.6, h - 0.2, z, 0.17, 2.52, 27, tint);
+            if (!glass && h > 2) {
+              b.box(x, h - 0.64, z + sign * 14.76, 27, 0.55, 0.17, face);
+              b.box(x + sign * 14.76, h - 0.64, z, 0.17, 0.55, 27, face);
+            }
+          }
+        }
+        for (let d = -13.5; d <= 13.5; d += 3.375) {
+          b.box(x + d, H / 2, z, 0.34, H, 29.2, face);
+          b.box(x, H / 2, z + d, 29.2, H, 0.34, face);
+        }
       }
+    for (let d = 18; d < 104; d += 17) {
+      if (!(center && i === 0)) {
+        if (r() > 0.5) palm(b, 17, 0, -Math.min(95, d), r, 0.8);
+        else tree(b, 12, 0, -d, r);
+      }
+      if (!(center && i === -1)) tree(b, 100, 0, -d, r);
+      if (!center || (d > 22 && d < 89)) tree(b, d, 0.16, -12, r);
     }
-  for (let d = 18; d < 104; d += 17) {
-    if (!(center && i === 0)) {
-      if (r() > 0.5) palm(b, 12, 0, -d, r, 0.8);
-      else tree(b, 12, 0, -d, r);
-    }
-    if (!(center && i === -1)) tree(b, 100, 0, -d, r);
-    if (!center || (d > 22 && d < 89)) tree(b, d, 0.16, -12, r);
   }
   for (let k of [18, 55, 92])
     for (let side of [-1, 1]) {
+      // Leave open the ends of the curved side roads on either side.
+      const connector = avenues.get(i + (side < 0 ? -1 : 0) + "," + j);
+      if (connector && k === (Math.sign(connector) === side ? 18 : 92))
+        continue;
       let x = side * 9.56;
       b.box(x, 4.1, -k, 0.132, 8.2, 0.132, 0x282a38);
       b.box(x - side, 8.2, -k, 2.2, 0.13, 0.18, 0x222736);
@@ -359,12 +395,22 @@ export function world(scene: T.Scene) {
   soil.userData.unit = 16;
   const glass = new T.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.16,
-    metalness: 0.62,
+    roughness: 0.078,
+    metalness: 0.74,
+    envMapIntensity: 1.45,
     side: T.DoubleSide,
   });
   glass.userData.keep = true;
-  const plain = new T.MeshLambertMaterial({
+  const steel = new T.MeshStandardMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+    metalness: 0.82,
+    roughness: 0.31,
+  });
+  steel.userData.keep = true;
+  const plain = new T.MeshStandardMaterial({
+      roughness: 0.77,
+      metalness: 0.025,
       vertexColors: true,
       side: T.DoubleSide,
     }),
@@ -396,6 +442,7 @@ export function world(scene: T.Scene) {
   );
   water.rotation.x = -Math.PI / 2;
   water.receiveShadow = true;
+  let revision = 0;
   const chunks = new Map<string, T.Group>();
   const vertical = basic(0x62ff90),
     across = basic(0xff331a);
@@ -404,7 +451,9 @@ export function world(scene: T.Scene) {
     const group = new T.Group(),
       b = new Batch(),
       lit = new Batch(),
-      ground = new Batch();
+      ground = new Batch(),
+      rail = new Batch();
+    group.userData.city = road.city;
     b.glass = new Batch();
     b.stone = new Batch();
     b.soil = new Batch();
@@ -427,26 +476,41 @@ export function world(scene: T.Scene) {
         ),
         asphaltMat,
       );
+      compact(tile, true);
       tile.receiveShadow = true;
-      cityCell(group, b, lit, i, j);
+      cityCell(group, b, lit, i, j, road.seed);
+      for (const q of b.plants) {
+        const [tx, tz] = cityPlant(q[0], -q[2], q[3]);
+        q[0] = tx;
+        q[2] = -tz;
+      }
+      const signals = [
+        new T.InstancedMesh(leafGeo, vertical, 2),
+        new T.InstancedMesh(leafGeo, across, 2),
+      ];
+      group.add(...signals);
       for (let n = 0; n < 4; n++) {
         const x = [-9.4, 9.4, 9.4, -9.4][n],
           z = [9.4, 9.4, -9.4, -9.4][n];
+        const adjacent = avenues.get(
+          i + (x < 0 ? -1 : 0) + "," + (j + (z > 0 ? -1 : 0)),
+        );
+        if (adjacent && Math.sign(adjacent) === -Math.sign(x * z)) {
+          signals[n % 2].setMatrixAt(
+            n >> 1,
+            new T.Matrix4().makeTranslation(x, -12, z),
+          );
+          continue;
+        }
         b.box(x, 2.4, z, 0.12, 4.8, 0.12, 0x20252b);
         b.box(x, 4.6, z, 0.54, 1.14, 0.54, 0x24252a);
-        const light = place(
-          group,
-          leafGeo,
-          n % 2 === 0 ? vertical : across,
-          x,
+        const light = new T.Matrix4().makeScale(0.26, 0.26, 0.26);
+        light.setPosition(
+          x + (n % 2 ? Math.sign(x) * 0.27 : 0),
           4.63,
-          z,
-          0.26,
-          0.26,
-          0.26,
+          z + (n % 2 ? 0 : Math.sign(z) * 0.27),
         );
-        light.position[n % 2 === 0 ? "z" : "x"] +=
-          Math.sign(n % 2 === 0 ? z : x) * 0.27;
+        signals[n % 2].setMatrixAt(n >> 1, light);
       }
       if (i === 0 && (j === 3 || j === -4)) {
         const direction = j === 3 ? 1 : -1;
@@ -526,6 +590,8 @@ export function world(scene: T.Scene) {
         snow = B === 5,
         sand = B === 4;
       group.position.set(0, 0, -s0);
+      const landmark = garage ? -1 : waypoint(j, road.seed);
+      const shoulder = coast ? 1 : r() > 0.5 ? 1 : -1;
       const coords = [],
         uv = [],
         indices = [];
@@ -562,14 +628,14 @@ export function world(scene: T.Scene) {
           }
           const l = sign * 9.93;
           if (!garage || sign === -1) {
-            b.box(x + l, y + 0.422, z, 0.118, 0.84, 0.133, 0x4c4a45);
+            rail.box(x + l, y + 0.422, z, 0.118, 0.84, 0.133, 0x4c4a45);
             // Sweep the metal rail along the exact road edge, including grades.
             for (let [a, h, c] of [
               [0.41, 0.47, 0x999d9c],
               [0.47, 0.59, 0x6d7374],
               [0.59, 0.65, 0xb5b7b6],
             ]) {
-              b.quad(
+              rail.quad(
                 [x + l, y + a, z],
                 [x2 + l, y2 + a, z - 4],
                 [x2 + l, y2 + h, z - 4],
@@ -577,7 +643,7 @@ export function world(scene: T.Scene) {
                 c,
               );
             }
-            b.box(x + l, y + 0.702, z, 0.114, 0.115, 0.158, 0x252334);
+            rail.box(x + l, y + 0.702, z, 0.114, 0.115, 0.158, 0x252334);
             lit.box(
               x + l - sign * 0.065,
               y + 0.723,
@@ -617,6 +683,12 @@ export function world(scene: T.Scene) {
               }
               return v * [0.29, 0.93, 0.49, 0, 0.23, 1.31][id] * ridge;
             }
+            const pad =
+              landmark >= 0 && sign === shoulder
+                ? clamp(1 - Math.max(0, Math.abs(ss - s0 - 40) - 16) / 19) *
+                  clamp((offset - 10) / 6) *
+                  clamp((59 - offset) / 14)
+                : 0;
             const h =
               offset <= 16
                 ? 0
@@ -625,10 +697,14 @@ export function world(scene: T.Scene) {
                     elevation(biome(ss + 120, road.id, road.seed)),
                     ease,
                   );
-            return [X(ss) + offset * sign, Y(ss) + h - 0.095, s0 - ss];
+            return [
+              X(ss) + offset * sign,
+              mix(Y(ss) + h, Y(s0 + 40), pad) - 0.095,
+              s0 - ss,
+            ];
           };
           const sections = [
-            9.8, 16, 22, 28, 34, 40, 46, 52, 58, 64, 70, 76, 82, 100, 125, 160,
+            9.92, 16, 22, 28, 34, 40, 46, 52, 58, 64, 70, 76, 82, 100, 125, 160,
             205, 280, 380,
           ];
           if (B === 1 && sign > 0)
@@ -657,11 +733,20 @@ export function world(scene: T.Scene) {
               tint,
             );
           }
+          if (landmark >= 0 && sign === shoulder && Math.abs(d - 40) < 20)
+            continue;
           if (d % 8 === 0 && !land && !sand && !(B === 1 && sign > 0)) {
             let size = 1 + r() * (B === 1 ? 9 : 5);
             b.rocky.geo(
               rockShape,
-              x + sign * (20 + r() * 8),
+              x +
+                sign *
+                  setback(
+                    X,
+                    s,
+                    sign * (16 + size * 1.9 + r() * 8),
+                    size * 1.25,
+                  ),
               y,
               z,
               size * 1.11,
@@ -671,11 +756,12 @@ export function world(scene: T.Scene) {
               r() * 7,
             );
           }
+          const firstPlant = b.plants.length;
           if (coast) {
             if (sign === -1 && d % 20 === 0) {
               b.rocky.geo(
                 rockShape,
-                x - 29 - r() * 13,
+                x - setback(X, s, -29 - r() * 13, 12),
                 -9,
                 z,
                 3 + r() * 5,
@@ -685,8 +771,13 @@ export function world(scene: T.Scene) {
                 r() * 5,
               );
             }
-            if (d % 16 === 0 && (!garage || d !== 16 || j !== -1))
-              palm(b, x + sign * (12 + r() * 2), y - 0.4, z, r, 0.96);
+            if (d % 16 === 0 && (!garage || d !== 16 || j !== -1)) {
+              const [px, py, pz] = terrain(
+                s,
+                setback(X, s, sign * (16 + r() * 2), 6.15),
+              );
+              palm(b, px, py - 0.4, pz, r, 0.82);
+            }
           } else if (!sand && (B === 2 || d % 12 === 0))
             tree(b, x + sign * (12 + r() * 5), y - 0.2, z, r, snow);
           if (snow && d % 8 === 0) {
@@ -713,6 +804,14 @@ export function world(scene: T.Scene) {
             if (((B === 1 && sign < 0) || B === 2) && d % 8 === 0)
               tree(b, x + sign * (18 + r() * 12), y, z, r);
           }
+          for (let k = firstPlant; k < b.plants.length; k++) {
+            const q = b.plants[k],
+              radius = plantRadius(q[4], q[3]);
+            const gap = setback(X, s, q[0] - x, radius);
+            const [tx, ty] = terrain(s, gap);
+            q[0] = tx;
+            q[1] = ty - (q[4] === 1 ? 0.07 : 0.19);
+          }
           if (!garage && d % 20 === 0) {
             const c = x + sign * 10.47;
             b.box(c, y + 0.63, z, 0.22, 1.26, 0.24, 0xe8ddcd);
@@ -722,7 +821,7 @@ export function world(scene: T.Scene) {
           if (!garage && B === 4 && d % 12 === 0)
             b.rocky.geo(
               rockShape,
-              x + sign * (27 + r() * 22),
+              x + sign * setback(X, s, sign * (27 + r() * 22), 6),
               y,
               z,
               5,
@@ -762,18 +861,19 @@ export function world(scene: T.Scene) {
           }
         }
       const t = place(group, shape(coords, indices, uv), asphaltMat);
+      compact(t, true);
       t.receiveShadow = true;
-      if (!garage && j % 8 === 4) {
-        pavilion(
+      if (landmark >= 0)
+        stop(
+          group,
           b,
-          X(s0 + 44) + (j % 16 === 4 ? 1 : -1) * 17,
-          Y(s0 + 44),
-          -44,
-          6,
+          lit,
+          landmark,
+          X(s0 + 40) + shoulder * setback(X, s0 + 40, shoulder * 29, 15),
+          Y(s0 + 40) - 0.08,
+          -40,
+          shoulder,
         );
-      }
-      if (!garage && j % 5 === 2)
-        tea(group, b, X(s0 + 41) + 18, Y(s0 + 41), -41, Math.abs(j) % 2);
       if (!garage && Math.abs(j) % 7 === 1) {
         const x = X(s0 + 36),
           y = Y(s0 + 36);
@@ -799,18 +899,18 @@ export function world(scene: T.Scene) {
           "#ffffff",
         );
       }
-      if (!garage && j % 9 === 3 && B === 1)
+      if (!garage && j % 9 === 3 && B === 1 && landmark < 0)
         for (let d = 0; d < 64; d += 4) {
           let x = X(s0 + d),
             y = Y(s0 + d);
-          b.box(x, y + 7.6, -d, 23, 1.2, 5, 0x535052);
+          b.box(x, y + 7.6, -d, 27, 1.2, 5, 0x535052);
           for (let side of [-1, 1]) {
-            b.box(x + side * 10.66, y + 3.5, -d, 1.4, 7.3, 5, 0x645b57);
+            b.box(x + side * 12.75, y + 3.5, -d, 1.4, 7.3, 5, 0x645b57);
             lit.box(x + side * 7, y + 6.94, -d, 0.39, 0.1, 2.6, 0xffe2a2);
           }
         }
     }
-    groves.plant(group, b.plants);
+    groves.plant(group, b.plants, road.seed);
     b.glass.build(group, glass, false);
     b.stone.build(group, stone);
     b.rocky.build(group, rock);
@@ -820,10 +920,18 @@ export function world(scene: T.Scene) {
       surface === 5 ? winter : surface === 4 ? dunes : soil,
       false,
     );
+    rail.build(group, steel);
     ground.build(group, plain, false);
     b.build(group, plain);
     lit.build(group, glow, false);
+    group.traverse((m: any) => {
+      if (!m.isMesh) return;
+      if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+      if (m.isInstancedMesh && !m.boundingSphere) m.computeBoundingSphere();
+      m.frustumCulled = true;
+    });
     scene.add(group);
+    revision++;
     return group;
   }
   function reset() {
@@ -833,9 +941,14 @@ export function world(scene: T.Scene) {
   function stream(road: Road, x, s, ox, os, garage, low, o, t) {
     vertical.color.set(t % 16 < 8 ? 0x52ff86 : 0xff3217);
     across.color.set(t % 16 >= 8 ? 0x52ff86 : 0xff3217);
+    if (!crown || road.seed !== palmSeed) {
+      crown?.geometry.dispose();
+      crown = palmCrown(road.seed);
+      palmSeed = road.seed;
+    }
     const wanted = new Set<string>();
     const city = road.city;
-    const modeDistance = o.quality === "Ultra" ? 180 : 125;
+
     function want(i, j) {
       let key = i + "," + j;
       wanted.add(key);
@@ -846,7 +959,10 @@ export function world(scene: T.Scene) {
       const distance = city
         ? Math.hypot(i * 112 + 56 - x, j * 112 + 56 - s)
         : Math.abs(j * 80 + 40 - s);
-      g.userData.setTrees?.(distance < (low ? 83 : modeDistance));
+      g.userData.setTrees?.(distance);
+      for (const adjust of g.userData.lods || []) adjust(distance);
+
+      for (const tuk of g.userData.parked || []) tuk.visible = !o.solo;
     }
     if (city) {
       let n = garage || low ? 1 : 2;
@@ -877,6 +993,7 @@ export function world(scene: T.Scene) {
       if (!wanted.has(k)) {
         clean(g);
         chunks.delete(k);
+        revision++;
       }
 
     water.visible =
@@ -892,5 +1009,15 @@ export function world(scene: T.Scene) {
     asphaltMat.metalness = mix(0.03, 0.3, wet);
     asphaltMat.color.set(0xe1dfe2).multiplyScalar(1 - 0.58 * wet);
   }
-  return { stream, reset, chunks, water, light: groves.light };
+  return {
+    stream,
+    reset,
+    chunks,
+    water,
+    light: groves.light,
+    cornerCounts,
+    get revision() {
+      return revision;
+    },
+  };
 }

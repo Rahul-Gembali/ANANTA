@@ -19,6 +19,8 @@ export function paintProbe(renderer, scene: T.Scene) {
         (!play && mode.quality === "Auto" && innerWidth >= 1000));
     const state = [
       mode.weather,
+      mode.solo,
+      mode.quality,
       Math.floor(mode.time * 3),
       route,
       play,
