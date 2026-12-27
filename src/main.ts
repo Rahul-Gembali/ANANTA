@@ -1,12 +1,16 @@
+import { loadBotany } from "./botany";
+import { lens } from "./lens";
 import "./style.css";
 import { paintProbe } from "./paint";
 import { loadFleet } from "./fleetModels";
+import { tyreSmoke } from "./smoke";
 import { atmosphereVolume } from "./volume";
 import { ocean } from "./ocean";
 import { loadAssets } from "./assets";
 import { effects } from "./effects";
 import { pollPad } from "./input";
-import { WebGLRenderer } from "three";
+import { sunCascades } from "./cascades";
+import { updateSurfaces } from "./surfaceFX";
 import { T, V, clean } from "./mesh";
 import {
   Road,
@@ -55,37 +59,24 @@ const ui = interfaceFor(o),
   audio = sound(),
   drawHud = instruments();
 async function run() {
-  await loadAssets();
+  await Promise.all([loadAssets(), loadBotany()]);
   await loadFleet();
-  let renderer: T.WebGPURenderer | WebGLRenderer;
-  let api = "WebGL 2";
-  try {
-    const gpu = (navigator as any).gpu;
-    if (
-      !gpu ||
+  // A shared TSL graph compiles to WGSL or GLSL on the WebGL 2 backend.
+  const renderer = new T.WebGPURenderer({
+    canvas,
+    antialias: true,
+    alpha: false,
+    forceWebGL:
       new URLSearchParams(location.search).has("webgl") ||
-      !(await gpu.requestAdapter())
-    )
-      throw Error("Using WebGL");
-    const webgpu = new T.WebGPURenderer({
-      canvas,
-      antialias: true,
-      alpha: false,
-    });
-    await webgpu.init();
-    renderer = webgpu;
-    api = (webgpu.backend as any).isWebGPUBackend ? "WebGPU" : "WebGL 2";
-  } catch {
-    renderer = new WebGLRenderer({
-      canvas,
-      antialias: true,
-      alpha: false,
-      powerPreference: "high-performance",
-    });
-  }
+      !(navigator as any).gpu,
+  });
+  await renderer.init();
+  // Advance velocity history and offscreen passes once per game frame.
+  renderer.frameAutoUpdate = false;
+  const api = (renderer.backend as any).isWebGPUBackend ? "WebGPU" : "WebGL 2";
   let software = false;
-  if (renderer instanceof WebGLRenderer) {
-    const gl = renderer.getContext(),
+  if (api === "WebGL 2") {
+    const gl = renderer.getContext() as WebGL2RenderingContext,
       ext = gl.getExtension("WEBGL_debug_renderer_info");
     software =
       !!ext &&
@@ -102,9 +93,12 @@ async function run() {
   const land = world(scene),
     atm = sky(scene, software),
     fleet = traffic(scene),
-    fx = effects(scene);
+    fx = effects(scene),
+    smoke = tyreSmoke(scene);
   const drawVolume = atmosphereVolume(scene),
     drawOcean = ocean(scene, renderer, land.water, atm);
+  const compose = lens(renderer, scene, cam);
+  const shadows = sunCascades(atm.sun, cam, renderer);
   let player = vehicle(o.car, o.paint[o.car]);
   scene.add(player.root);
   let road = new Road(0),
@@ -210,6 +204,7 @@ async function run() {
     land.reset();
     fleet.reset();
     fx.reset();
+    smoke.reset();
     clear();
     view = 0;
     camYaw = p.yaw;
@@ -230,6 +225,7 @@ async function run() {
   }
   function recover() {
     fx.reset();
+    smoke.reset();
     const dist = p.dist,
       damage = p.damage;
     if (road.city) {
@@ -530,6 +526,13 @@ async function run() {
           o.planar,
           o.volumetric,
           o.caustics,
+          o.flakes,
+          o.parallax,
+          o.cascades,
+          o.smoke,
+          o.heat,
+          o.rays,
+          o.blur,
           o.quality,
         ].join(",")
     ) {
@@ -614,6 +617,7 @@ async function run() {
     const which = down("KeyB") ? 4 : view,
       inside = play && (which === 1 || which === 5);
     const lights = lightsOn();
+
     if (active) fx.update(p, road, dt, ox, os, w, lights);
     player.update(
       p,
@@ -744,14 +748,26 @@ async function run() {
       o.planar,
       o.volumetric,
       o.caustics,
+      o.flakes,
+      o.parallax,
+      o.cascades,
+      o.smoke,
+      o.heat,
+      o.rays,
+      o.blur,
       o.quality,
     ].join(",");
     if (first || active || lastFrame !== sig) {
+      renderer.updateFrame(dt);
+      const refreshSun = shadows(mode);
+      smoke.update(p, road, active ? dt : 0, ox, os, mode, input, atm, low);
+      updateSurfaces(atm, mode, low);
       land.light(cam, atm, mode);
       probe(player, mode, atm, play, t, low, road.id);
       drawVolume(cam, atm, ox, os, t, mode, low, pos, p.yaw, lights && play);
       drawOcean(cam, pos, road, p.s, ox, os, t, mode, low, !play);
-      renderer.render(scene, cam);
+      refreshSun?.();
+      compose(p, player, atm, mode, t, dt, play, low, ox, os, which);
       lastFrame = sig;
     }
     if (first) {

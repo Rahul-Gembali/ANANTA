@@ -11,7 +11,11 @@ Search the exact symbol or marker in the indicated module. Start with the smalle
 | City architecture, palm trees, highway, materials | src/world.ts | cityCell, palm, asphaltMat, create |
 | Downloaded assets, compressed Vayu mesh | src/assets.ts | loadAssets, pbr, concept |
 | Jaipur signs, gate, shops and auto-rickshaws | src/heritage.ts | market, haveli, gate, trafficAuto |
-| Foliage | src/groves.ts | groveKit, plant, light |
+| Tree geometry, distance tiers and leaf light | src/groves.ts, src/botany.ts | groveKit, botany, foliageMaterial |
+| Road parallax, metallic flakes | src/surfaceFX.ts | asphalt, finishPaint |
+| Cascaded sun shadows | src/cascades.ts | sunCascades |
+| Velocity blur, heat and sun shafts | src/lens.ts | lens |
+| Tyre smoke | src/smoke.ts | tyreSmoke |
 | Coastal mirror and caustics | src/ocean.ts | ocean, lightField |
 | Volumetric fog | src/volume.ts | atmosphereVolume |
 | Terrain stream and disposal | src/world.ts | stream, reset |

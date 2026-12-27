@@ -1,3 +1,4 @@
+import { finishPaint } from "./surfaceFX";
 import { concept } from "./assets";
 import {
   T,
@@ -53,7 +54,7 @@ export function vehicle(id, paintIndex) {
     suv = id === 2,
     car = cars[id],
     lift = suv ? 0.16 : 0;
-  const paint = new T.MeshPhysicalMaterial({
+  const paint = new T.MeshPhysicalNodeMaterial({
     color: car.colors[paintIndex],
     metalness: 0.52,
     roughness: 0.125,
@@ -63,6 +64,7 @@ export function vehicle(id, paintIndex) {
     specularIntensity: 1,
     side: T.DoubleSide,
   });
+  finishPaint(paint);
   const dark = metal(0x151720, 0.32, 0.6),
     rubber = metal(0x101117, 0.78, 0),
     rim = metal(0xc4c6ca, 0.24, 0.91),
@@ -559,7 +561,7 @@ export function vehicle(id, paintIndex) {
     paint.color.set(car.colors[paintIndex]);
     for (let w of wheels) {
       w.pivot.rotation.y = w.front ? -p.steer * 0.48 : 0;
-      w.wheel.rotation.x = -p.wheel;
+      w.wheel.rotation.x = -(w.front ? p.wheel : p.rearWheel);
     }
     led.color.set(lights ? 0xfffbea : 0xc3dbea);
     tail.color.set(brake ? 0xff492d : lights ? 0xff1511 : 0xb11a12);
@@ -589,5 +591,6 @@ export function vehicle(id, paintIndex) {
       shell.geometry.computeVertexNormals();
     }
   }
+  root.traverse((child) => (child.userData.hero = true));
   return { root, paint, glass, update, body };
 }

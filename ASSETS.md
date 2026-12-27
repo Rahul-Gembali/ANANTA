@@ -19,7 +19,7 @@ The six textured vehicles in `src/assets/traffic.bin` and `traffic0.webp` throug
 
 ## Poly Haven
 
-These assets are released under [CC0](https://polyhaven.com/license). Maps are resized and encoded as WebP. Packed maps provide ambient occlusion and roughness. Tree and shrub meshes are rendered to transparent images. Panoramas are converted from HDR and composited with procedural skies.
+These assets are released under [CC0](https://polyhaven.com/license). Maps are resized and encoded as WebP. Packed maps provide ambient occlusion and roughness. The asphalt includes the matching displacement scan. The compressed grove data contains simplified island tree and pine trunks, crown cluster positions sampled from their foliage meshes, and the fern and shrub geometry. Near trees use textured leaf clusters. Distant vegetation uses transparent renders. Panoramas are converted from HDR and composited with procedural skies.
 
 - [Asphalt 02](https://polyhaven.com/a/asphalt_02) and [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) by Rob Tuytel
 - [Red Sandstone Wall](https://polyhaven.com/a/red_sandstone_wall) by Amal Kumar
@@ -27,6 +27,8 @@ These assets are released under [CC0](https://polyhaven.com/license). Maps are r
 - [Island Tree 01](https://polyhaven.com/a/island_tree_01) by Rob Tuytel and Rico Cilliers
 - [Snow 02](https://polyhaven.com/a/snow_02) and [Sand 01](https://polyhaven.com/a/sand_01) by Rob Tuytel
 - [Pine Sapling Small](https://polyhaven.com/a/pine_sapling_small) by Rob Tuytel and Rico Cilliers
+- [Fern 02](https://polyhaven.com/a/fern_02) by Rob Tuytel and Rico Cilliers
+- [Shrub 03](https://polyhaven.com/a/shrub_03) by Rico Cilliers
 - [Shrub 01](https://polyhaven.com/a/shrub_01) by Rico Cilliers
 - [Kloofendal 48d Partly Cloudy Pure Sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) by Greg Zaal and Jarod Guest
 - [Belfast Sunset Pure Sky](https://polyhaven.com/a/belfast_sunset_puresky) by Dimitrios Savva, Greg Zaal and Jarod Guest

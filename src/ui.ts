@@ -261,7 +261,14 @@ export function interfaceFor(o: typeof defaults) {
         row("Leaf translucency", "transmission") +
         row("Water caustics", "caustics") +
         row("Paint reflections", "reflect") +
-        "<p>High and Ultra reflect nearby buildings and traffic in the car. Ultra supports up to 8.4 megapixels.</p>" +
+        row("Metallic paint flakes", "flakes") +
+        row("Road parallax", "parallax") +
+        row("Cascaded shadows", "cascades") +
+        row("Tyre smoke", "smoke") +
+        row("Exhaust heat haze", "heat") +
+        row("Sun shafts", "rays") +
+        row("Motion blur", "blur") +
+        "<p>Low skips road parallax, shadows, heat haze, sun shafts and motion blur. High and Ultra reflect nearby buildings and traffic in the car. Ultra supports up to 8.4 megapixels.</p>" +
         row("Sun glow", "bloom") +
         row("Exposure", "exposure", null, 55, 145) +
         "<h4>Sound</h4>" +

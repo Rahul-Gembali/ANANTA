@@ -22,3 +22,15 @@ Run `npm test` to check equal-speed contacts, rear-end momentum transfer, oncomi
 For a manual check, select Jaipur City with traffic on. Follow the hatchback in the left lane, then accelerate into it. It should gain speed, show brake lights and remain separated from the player. Repeat with damage turned off. The contact response should remain active. Check a low-speed scrape without steering into the adjacent car again.
 
 Check the recessed shops from a side view. Compare paint reflections in High and Medium, then select Misty dawn and toggle volumetric fog. Some distance haze remains with volumetric fog off. Try the same steps on WebGL and WebGPU.
+
+## Lighting, surfaces and movement
+
+After building, run `python test/browser.py` with Python Playwright and Chromium installed. The WebGL 2 smoke test checks all graphics toggles, the garage, driving, controls and route transitions. Set `BROWSER_PATH` to use a particular Chromium executable.
+
+For a visual pass, check these on High with clear weather in both rendering backends.
+
+1. Drag the garage view across the bonnet. Toggle flakes and reflections individually, looking for fixed glints and a changing reflection of the street.
+2. Hold Space and W for one second on dry pavement. Both rear wheels should spin while the speedometer stays at zero. Release Space and watch the tyre smoke drift behind the car. Switch to rain and check for spray.
+3. On Monsoon Forest, approach the sun late in the afternoon. Switch sun shafts and leaf translucency independently. Watch shadows near the car and at the next bend, then switch cascades off and back on.
+4. Compare road cracks with parallax on and off from a low camera. Check exhaust distortion in chase view. At speed, the roadside should blur while the car and instruments stay sharp.
+5. Switch camera, route and quality while moving. Look for a one-frame smear, stale scenery or smoke left behind after teleporting. Check the console for shader errors.

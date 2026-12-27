@@ -1,3 +1,4 @@
+import { asphalt } from "./surfaceFX";
 import { gate, market, garlands, trafficAuto } from "./heritage";
 import { groveKit } from "./groves";
 import { pbr } from "./assets";
@@ -344,7 +345,7 @@ function cityCell(group, b: Batch, lit: Batch, i, j) {
   }
 }
 export function world(scene: T.Scene) {
-  const asphaltMat = pbr("asphalt_02", 0.58),
+  const asphaltMat = asphalt(),
     stone = pbr("red_sandstone_wall", 0.88, true),
     winter = pbr("snow_02", 1.26, true),
     dunes = pbr("sand_01", 1.1, true),
@@ -834,6 +835,7 @@ export function world(scene: T.Scene) {
     across.color.set(t % 16 >= 8 ? 0x52ff86 : 0xff3217);
     const wanted = new Set<string>();
     const city = road.city;
+    const modeDistance = o.quality === "Ultra" ? 180 : 125;
     function want(i, j) {
       let key = i + "," + j;
       wanted.add(key);
@@ -841,6 +843,10 @@ export function world(scene: T.Scene) {
       let g = chunks.get(key);
       g.position.x = (city ? i * 112 : 0) - ox;
       g.position.z = os - j * (city ? 112 : 80);
+      const distance = city
+        ? Math.hypot(i * 112 + 56 - x, j * 112 + 56 - s)
+        : Math.abs(j * 80 + 40 - s);
+      g.userData.setTrees?.(distance < (low ? 83 : modeDistance));
     }
     if (city) {
       let n = garage || low ? 1 : 2;

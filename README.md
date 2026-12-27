@@ -21,7 +21,7 @@ Grand Tour streams 80 m road sections in both directions. The first landscape ch
 | Start / choose car | Enter / left and right arrows |
 | Throttle / brake and reverse | W / S or up / down |
 | Steering | A / D or left / right |
-| Handbrake | Space |
+| Handbrake / stationary burnout | Space / hold W and Space together |
 | Select camera / hold rear view | C / B |
 | Look / zoom | Drag / wheel |
 | Indicators / hazards | Q, E / X |
@@ -74,9 +74,21 @@ Use **Settings → Graphics → High** or **Ultra** for local paint reflections 
 | Water caustics approximation | Animated cellular light field on a shallow submerged shelf |
 | Fresnel rim light | Angle-dependent specular response on clearcoat paint |
 | Volumetric fog | Depth-tested slices of moving 3D mist plus distance haze |
+| Metallic flakes | View-dependent glints anchored in the paint under the clearcoat |
+| Local reflections | Periodic six-face world capture on High and Ultra, excluding the player |
+| Parallax occlusion | Up to 12 height samples and a refined UV intersection on nearby roads |
+| Cascaded shadows | Three filtered sun maps with blended splits at 23, 76 and 218 m |
+| Tyre smoke | Ray integration inside expanding volumes with wind and directional light |
+| Exhaust heat | Animated screen distortion anchored to the projected tail in clear weather |
+| Sun shafts | Screen-space depth sampling towards the projected sun |
+| Object motion blur | Camera and mesh velocities with a player exclusion mask |
 | ACES filmic tone mapping | Three.js ACES output with a settings toggle |
 
-Low graphics reduces mist sampling and reflection refresh rate and disables directional shadows. Motion, fog and reflections can be adjusted in Settings and Conditions. The water and leaf effects approximate optical phenomena without simulating individual light paths.
+![Late afternoon on the Monsoon Forest road](screenshots/monsoon-forest.webp)
+
+For a quick test, choose Monsoon Forest in clear late-afternoon light. Hold throttle and handbrake together to spin up the engine and see smoke. In rain or storms the tyres kick up spray instead. Turn towards the sun to catch light through the trees.
+
+Low and reduced Auto quality skip cascades, road parallax, sun shafts, motion blur and heat distortion. Low graphics also reduces mist sampling and disables directional shadows. Screen-space effects can lose detail at the edge of the view. Parallax changes surface shading, leaving tyre contact and road geometry intact. Motion, fog and reflections can be adjusted in Settings and Conditions. The water and leaf effects approximate optical phenomena without simulating individual light paths.
 
 ## GitHub Pages
 

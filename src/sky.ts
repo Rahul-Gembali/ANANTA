@@ -78,6 +78,7 @@ export function sky(scene: T.Scene, software = false) {
   );
   env.mapping = T.EquirectangularReflectionMapping;
   scene.environment = env;
+  const solar = V();
   let prev = "",
     night = false,
     light = 1;
@@ -119,13 +120,18 @@ export function sky(scene: T.Scene, software = false) {
     let ctx = c.getContext("2d"),
       rand = random(17256);
     const Y = (el: number) => 512 - (el / Math.PI) * 1024,
-      az = 0.116,
+      az = 0.258 + 0.534 * clamp((t - 6) / 12),
       el =
         garage && t > 17 && t < 18.5
           ? 0.059
           : night
             ? 0.3
             : Math.max(0.012, Math.sin(((t - 5.91) / 12.56) * Math.PI) * 0.675);
+    solar.set(
+      -Math.cos(az * Math.PI * 2) * Math.cos(el),
+      Math.sin(el),
+      Math.sin(az * Math.PI * 2) * Math.cos(el),
+    );
     let x = az * c.width,
       y = Y(el);
     let g = ctx.createLinearGradient(0, 125, 0, 537);
@@ -281,7 +287,7 @@ export function sky(scene: T.Scene, software = false) {
   }
   function follow(cam: T.Camera, target: T.Vector3) {
     sky.position.copy(cam.position);
-    sun.position.copy(target).add(V(-38, 24 + light * 14, 27));
+    sun.position.copy(target).addScaledVector(solar, 68);
     sun.target.position.copy(target);
   }
   return { draw, follow, sun, fog };

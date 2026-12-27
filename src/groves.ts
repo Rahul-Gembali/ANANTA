@@ -1,39 +1,27 @@
+import { botany, transmit, foliageMaterial } from "./botany";
 import { T, V, place, shape } from "./mesh";
 import { surface } from "./assets";
 import { rand } from "./drive.ts";
 // Two crossed cutouts retain a recognizable silhouette even at grazing angles.
 export function groveKit() {
-  const foliage = (asset: string) => {
-    const m = new T.MeshLambertMaterial({
-      map: surface(asset),
-      side: T.DoubleSide,
-      alphaTest: 0.34,
-      vertexColors: true,
-    });
-    m.userData.keep = true;
-    return m;
-  };
+  const detailed = botany();
+  const foliage = (asset: string) => foliageMaterial(surface(asset), true);
   const leaves = foliage("island_tree_01"),
     shrubs = foliage("shrub_01"),
     pine = foliage("pine_sapling_small");
   function light(cam, atm, o) {
-    const ambient = o.time > 6 && o.time < 18.8,
-      transmit = o.transmission;
-    const sun = V()
-      .subVectors(atm.sun.position, atm.sun.target.position)
-      .normalize();
-    const forward = Math.max(0, cam.getWorldDirection(V()).dot(sun)) ** 3;
-    // Thin leaf backlight approximation. Blend transmitted sunlight into both sides.
-    const tint = ambient ? 0x516a32 : 0x324120;
-    leaves.emissive.set(tint);
-    pine.emissive.set(0x45666c);
-    shrubs.emissive.set(tint);
-    leaves.emissiveIntensity =
-      pine.emissiveIntensity =
-      shrubs.emissiveIntensity =
-        transmit && ambient ? (0.1 + forward * 0.6) * atm.sun.intensity : 0;
+    transmit(atm, o);
   }
   function plant(group, trees) {
+    if (!trees.length) return;
+    const far = new T.Group(),
+      near = new T.Group();
+    group.add(far, near);
+    group.userData.setTrees = (nearby: boolean) => {
+      if (nearby && !near.children.length) detailed(near, trees);
+      near.visible = nearby;
+      far.visible = !nearby;
+    };
     for (let kind of [0, 1, 2]) {
       let pos = [],
         uv = [],
@@ -65,7 +53,7 @@ export function groveKit() {
       if (pos.length) {
         let g = shape(pos, ix, uv);
         g.setAttribute("color", new T.Float32BufferAttribute(col, 3));
-        let m = place(group, g, [leaves, shrubs, pine][kind]);
+        let m = place(far, g, [leaves, shrubs, pine][kind]);
         m.receiveShadow = true;
         m.castShadow = kind !== 1;
       }

@@ -56,6 +56,13 @@ export const defaults = {
   autoLights: true,
   assist: 60,
   shadows: true,
+  flakes: true,
+  parallax: true,
+  cascades: true,
+  smoke: true,
+  heat: true,
+  rays: true,
+  blur: true,
   volumetric: true,
   aces: true,
   planar: true,
@@ -163,6 +170,7 @@ export function initial(road: Road, s = 0) {
     spin: 0,
     steer: 0,
     wheel: 0,
+    rearWheel: 0,
     dist: 0,
     damage: 0,
     impact: 0,
@@ -264,6 +272,10 @@ export function drive(
   }
   p.dist += Math.abs(p.v) * dt;
   p.wheel += (p.v * dt) / 0.36;
+  // The driven axle can spin during a stationary burnout or lock in a slide.
+  p.rearWheel += input.hand
+    ? (input.gas * p.rpm * dt) / 102
+    : (p.v * dt) / 0.36;
   p.roll = mix(p.roll, omega * p.v * 0.005, dt * 6);
   p.tilt = mix(p.tilt, ((p.v - old) / dt) * 0.004, dt * 5);
   const gears = [0, 14, 24, 36, 49, 65, 90, 120];
@@ -271,7 +283,9 @@ export function drive(
   p.rpm = mix(
     p.rpm,
     clamp(
-      850 + (speed / gears[Math.max(1, p.gear)]) * 5950 + input.gas * 400,
+      850 +
+        (speed / gears[Math.max(1, p.gear)]) * 5950 +
+        input.gas * (input.hand ? 5100 : 400),
       850,
       7650,
     ),

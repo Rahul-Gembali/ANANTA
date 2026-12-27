@@ -1,4 +1,3 @@
-import { WebGLRenderer, WebGLRenderTarget } from "three";
 import { T, V, canvas, tex, place } from "./mesh";
 import { clamp, random } from "./drive.ts";
 
@@ -32,10 +31,7 @@ function lightField() {
 }
 
 export function ocean(scene: T.Scene, renderer, water, atm) {
-  const gl = renderer instanceof WebGLRenderer;
-  const rt = gl
-    ? new WebGLRenderTarget(384, 216)
-    : new T.RenderTarget(384, 216);
+  const rt = new T.RenderTarget(384, 216);
   const mirror = new T.PerspectiveCamera();
   const surface = -9;
   const cols = 40,

@@ -79,7 +79,7 @@ export function effects(scene: T.Scene) {
   function update(p, road, dt, ox, os, weather, lights) {
     let wet = weather === "Rain" || weather === "Storm",
       speed = Math.abs(p.v);
-    stamp += dt * clamp(wet ? speed / 13 : p.slip, 0, 2) * 72;
+    stamp += dt * clamp(wet ? speed / 13 : 0, 0, 2) * 72;
     const sy = Math.sin(p.yaw),
       cy = Math.cos(p.yaw);
     while (stamp >= 1) {
@@ -90,7 +90,7 @@ export function effects(scene: T.Scene) {
       points[head].set(x, road.y(s) + 0.18, s);
       head = (head + 1) % limit;
     }
-    cloud.visible = wet || p.slip > 0.12;
+    cloud.visible = wet;
     if (cloud.visible) {
       for (let i = 0; i < limit; i++) {
         let m = points[i];
@@ -100,8 +100,8 @@ export function effects(scene: T.Scene) {
         loc.setXYZ(i, m.x - ox, age < 85 ? m.y : -900, os - m.z);
       }
       loc.needsUpdate = true;
-      cloud.material.color.set(wet ? 0xc0dfee : 0xc6b8a9);
-      cloud.material.opacity = wet ? clamp(speed / 135, 0, 0.4) : 0.35 * p.slip;
+      cloud.material.color.set(0xc0dfee);
+      cloud.material.opacity = clamp(speed / 135, 0, 0.4);
     }
     beam.visible = lights;
     if (lights) {

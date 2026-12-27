@@ -113,3 +113,17 @@ test("Grand Tour stays clear of the sea across widely separated seeds", () => {
     }
   }
 });
+test("a stationary burnout raises engine speed while the handbrake holds the car", () => {
+  const road = new Road(3);
+  const p = initial(road);
+  const start = p.s;
+  for (let i = 0; i < 80; i++)
+    drive(p, road, defaults, { ...go, hand: true }, 0.01);
+  assert.equal(p.s, start);
+  assert.equal(p.v, 0);
+  assert.equal(p.wheel, 0);
+  assert.ok(p.rearWheel > 20);
+  assert.ok(p.rpm > 5500 && p.rpm < 6100);
+  drive(p, road, defaults, go, 0.01);
+  assert.ok(p.v > 0);
+});

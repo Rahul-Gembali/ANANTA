@@ -1,13 +1,9 @@
-import { WebGLRenderer, WebGLCubeRenderTarget } from "three";
 import { T, V } from "./mesh";
 
 // @vehicle/reflections — capture surroundings without drawing the car into
 // itself. Lower tiers use a shared prefiltered sky to avoid six extra views.
 export function paintProbe(renderer, scene: T.Scene) {
-  const target =
-    renderer instanceof WebGLRenderer
-      ? new WebGLCubeRenderTarget(128)
-      : new T.CubeRenderTarget(128);
+  const target = new T.CubeRenderTarget(128);
   const probe = new T.CubeCamera(0.45, 920, target as any);
   const last = V(1e5, 0, 0);
   let time = -10,
@@ -33,8 +29,9 @@ export function paintProbe(renderer, scene: T.Scene) {
       use &&
       (state !== key ||
         time > t ||
-        (t - time > 0.25 && last.distanceToSquared(origin) > 9) ||
-        t - time > 1.3)
+        (t - time > (mode.quality === "Ultra" ? 0.085 : 0.16) &&
+          last.distanceToSquared(origin) > 0.16) ||
+        t - time > (play && mode.traffic ? 0.38 : 1.3))
     ) {
       const previous = renderer.getRenderTarget(),
         visible = player.root.visible;
