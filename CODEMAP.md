@@ -1,0 +1,31 @@
+# Code map
+
+Search the exact symbol or marker in the indicated module. Start with the smallest relevant change. Avoid editing generated bundles.
+
+| Change | Location | Entry point |
+| --- | --- | --- |
+| Paint options, stats, default preferences | src/drive.ts | cars, defaults |
+| Curve, height, lanes, city limits | src/drive.ts | Road, biome |
+| Acceleration, grip, collision response | src/drive.ts | drive, impact |
+| Car panels, wheels, glass, lamps | src/car.ts | vehicle, @vehicle/body, @vehicle/greenhouse |
+| City architecture, palm trees, highway, materials | src/world.ts | cityCell, palm, asphalt, create |
+| Terrain stream and disposal | src/world.ts | stream, reset |
+| Fog, colour palette and lighting | src/sky.ts | palette, draw, follow |
+| Shared geometry and textures | src/mesh.ts | sheet, place, canvas, clean |
+| Lane traffic | src/traffic.ts | traffic, update |
+| Headlight pools and spray | src/effects.ts | effects |
+| Engine, wind, tires, horn | src/sound.ts | sound, play |
+| Brand colour and layouts | src/style.css | --orange, #selection, footer |
+| Icons and menu choices | src/icons.ts, src/ui.ts | icon, interfaceFor, show |
+| Minimap, speed, dashboard and particles | src/instruments.ts | instruments, frame |
+| Controller mapping | src/input.ts | pollPad |
+| Keyboard, touch, camera, storage and loop | src/main.ts | act, setMode, frame |
+| Offline build | bundle.mjs | dist/ananta-arcade.html |
+
+## Implementation notes
+
+Distances use metres. Simulation time uses seconds. Route progress s increases along negative Z. Vehicle orientation uses yaw in radians. The fixed update is 10 ms. The player and nearby traffic keep absolute coordinates. Drawing subtracts the nearest 500 m grid origin. Highway chunks are 80 m long. City blocks use a 112 m grid. Seed-based placement regenerates previously visited geometry. Materials shared across chunks carry userData.keep. Dispose unshared resources when replacing the vehicle or switching routes.
+
+## Editing with multiple tools
+
+Commit a working tree before handing it to another editor. Pull the latest changes first. Keep concurrent edits in separate branches or worktrees. Run the tests and the production build after each change. For visual changes also open the standalone output, inspect the correct camera and repeat on a phone-sized viewport.

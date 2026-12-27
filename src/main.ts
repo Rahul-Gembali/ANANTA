@@ -1,0 +1,743 @@
+import "./style.css";
+import { effects } from "./effects";
+import { pollPad } from "./input";
+import { WebGLRenderer } from "three";
+import { T, V, clean } from "./mesh";
+import {
+  Road,
+  initial,
+  drive,
+  clamp,
+  mix,
+  nearest,
+  defaults,
+  routes,
+} from "./drive.ts";
+import { vehicle } from "./car";
+import { world } from "./world";
+import { sky } from "./sky";
+import { traffic } from "./traffic";
+import { sound } from "./sound";
+import { $, dialog, interfaceFor, notify, views } from "./ui";
+import { instruments } from "./instruments";
+const canvas = $("#view") as HTMLCanvasElement;
+const saved = "ananta-arcade-1";
+function read(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key)) || {};
+  } catch {
+    return {};
+  }
+}
+const fresh = () => structuredClone(defaults);
+const o = { ...fresh(), ...read(saved) } as typeof defaults;
+if (
+  !Array.isArray(o.paint) ||
+  o.paint.length !== 3 ||
+  !routes[o.route] ||
+  ![0, 1, 2].includes(o.car)
+)
+  Object.assign(o, fresh());
+function persist(key = saved) {
+  try {
+    localStorage.setItem(key, JSON.stringify(o));
+    return true;
+  } catch {
+    return false;
+  }
+}
+const ui = interfaceFor(o),
+  audio = sound(),
+  drawHud = instruments();
+async function run() {
+  let renderer: T.WebGPURenderer | WebGLRenderer;
+  let api = "WebGL 2";
+  try {
+    const gpu = (navigator as any).gpu;
+    if (
+      !gpu ||
+      new URLSearchParams(location.search).has("webgl") ||
+      !(await gpu.requestAdapter())
+    )
+      throw Error("Using WebGL");
+    const webgpu = new T.WebGPURenderer({
+      canvas,
+      antialias: true,
+      alpha: false,
+    });
+    await webgpu.init();
+    renderer = webgpu;
+    api = (webgpu.backend as any).isWebGPUBackend ? "WebGPU" : "WebGL 2";
+  } catch {
+    renderer = new WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: false,
+      powerPreference: "high-performance",
+    });
+  }
+  let software = false;
+  if (renderer instanceof WebGLRenderer) {
+    const gl = renderer.getContext(),
+      ext = gl.getExtension("WEBGL_debug_renderer_info");
+    software =
+      !!ext &&
+      /swiftshader|llvmpipe|software/i.test(
+        gl.getParameter(ext.UNMASKED_RENDERER_WEBGL),
+      );
+  }
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  const scene = new T.Scene(),
+    cam = new T.PerspectiveCamera(46, 1, 0.044, 1200);
+  const land = world(scene),
+    atm = sky(scene, software),
+    fleet = traffic(scene),
+    fx = effects(scene);
+  let player = vehicle(o.car, o.paint[o.car]);
+  scene.add(player.root);
+  let road = new Road(0),
+    p = initial(road),
+    play = false,
+    t = 0,
+    view = 0,
+    lightOverride = null,
+    signal = 0,
+    wipers = true,
+    drag = 0,
+    tilt = 0,
+    zoom = 1,
+    tiltAxis = 0,
+    lastLook = 0;
+  const held = new Set<string>(),
+    fingers = new Map<number, { x: number; y: number }>(),
+    touchKeys = new Map<number, string>();
+  let height = 0,
+    width = 0,
+    scale = 0,
+    auto = software ? 0.69 : innerWidth < 700 ? 0.95 : 1.23,
+    low = false,
+    frames = 0,
+    sample = 0,
+    first = true,
+    acc = 0;
+  let carAngle = 0,
+    camYaw = p.yaw;
+  let lastTime = performance.now();
+  let exitRoute = o.route === 3 ? 0 : o.route;
+  let lastFrame = "";
+  canvas.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    persist();
+    clear();
+    if (play && !dialog.open) show("pause");
+    notify("Graphics paused");
+  });
+  canvas.addEventListener("webglcontextrestored", () => {
+    lastFrame = "";
+    notify("Graphics restored");
+  });
+  const down = (...keys) =>
+    keys.some((k) => held.has(k) || Array.from(touchKeys.values()).includes(k));
+  function clear() {
+    held.clear();
+    touchKeys.clear();
+    fingers.clear();
+    document
+      .querySelectorAll(".pressed")
+      .forEach((b) => b.classList.remove("pressed"));
+  }
+  function rebuild() {
+    clean(player.root);
+    player = vehicle(o.car, o.paint[o.car]);
+    scene.add(player.root);
+  }
+  function resize() {
+    let pixel = Math.min(
+      devicePixelRatio * 1.4,
+      { Low: 0.72, Medium: 1, High: 1.35, Ultra: 1.78 }[o.quality] || auto,
+      Math.sqrt(4100000 / (innerWidth * innerHeight)),
+    );
+    low = o.quality === "Low" || pixel < 0.88;
+    if (height === innerHeight && width === innerWidth && scale === pixel)
+      return;
+    width = innerWidth;
+    height = innerHeight;
+    scale = pixel;
+    renderer.setPixelRatio(scale);
+    renderer.setSize(width, height, false);
+    cam.aspect = width / height;
+    cam.updateProjectionMatrix();
+  }
+  function lookReset() {
+    drag = tilt = 0;
+    zoom = 1;
+    lastLook = 0;
+  }
+  function changeCamera(n) {
+    view = n % views.length;
+    lookReset();
+    notify(views[view]);
+  }
+  function setMode(value, keep = false) {
+    const old = p;
+    play = value;
+    if (play && o.route !== 3) exitRoute = o.route;
+    road = new Road(play ? o.route : 0, o.seed);
+    p = initial(road);
+    if (keep) {
+      p.damage = old.damage;
+      p.dist = old.dist;
+    }
+    land.reset();
+    fleet.reset();
+    fx.reset();
+    clear();
+    view = 0;
+    camYaw = p.yaw;
+    carAngle = 0;
+    lookReset();
+    lightOverride = null;
+    signal = 0;
+    wipers = true;
+    acc = 0;
+    ui.draw(play);
+    $("#hint").style.opacity = "1";
+    setTimeout(() => ($("#hint").style.opacity = "0"), 4500);
+  }
+  function show(page) {
+    clear();
+    audio.play(p, o, false, false, false, false);
+    ui.show(page, play, api);
+  }
+  function recover() {
+    fx.reset();
+    const dist = p.dist,
+      damage = p.damage;
+    if (road.city) {
+      const { x, s } = p;
+      p = initial(road, clamp(s, -332, 332));
+      p.x = clamp(nearest(x), -336, 336) - 2.1;
+    } else p = initial(road, p.s);
+    p.damage = damage;
+    p.dist = dist;
+    camYaw = p.yaw;
+    lookReset();
+    notify("Back on the road");
+  }
+  const weather = () =>
+    o.weather === "Dynamic"
+      ? ["Clear", "Fog", "Rain", "Storm", "Clear", "Snow"][
+          Math.floor(t / 67) % 6
+        ]
+      : o.weather;
+  const lightsOn = () =>
+    lightOverride ??
+    (o.autoLights &&
+      (o.time < 6 ||
+        o.time >= 18.4 ||
+        ["Storm", "Fog", "Rain"].includes(weather())));
+  function act(a) {
+    lastFrame = "";
+    audio.start();
+    if (
+      ["pause", "keys", "route", "settings", "weather", "views"].includes(a)
+    ) {
+      show(a);
+      return;
+    }
+    if (dialog.open) dialog.close();
+    if (a === "drive") setMode(true);
+    if (a === "garage") setMode(false);
+    if (a === "prev" || a === "next") {
+      o.car = (o.car + (a === "next" ? 1 : 2)) % 3;
+      rebuild();
+    }
+    if (a.startsWith("color")) {
+      o.paint[o.car] = Number(a.slice(-1));
+      rebuild();
+    }
+    if (a.startsWith("setroute")) {
+      o.route = Number(a.slice(-1));
+      if (play) setMode(true, true);
+    }
+    if (a === "city") {
+      o.route = 3;
+      setMode(true, true);
+      notify("Welcome to Jaipur City");
+    }
+    if (a === "sunrise" || a === "sunset" || a === "rain") {
+      o.time = a === "sunrise" ? 6.5 : a === "sunset" ? 17.7 : 0;
+      o.clock = 0;
+      o.weather = a === "rain" ? "Rain" : "Clear";
+      o.fog = 0;
+    }
+    if (a === "horn") {
+      held.add("KeyH");
+      setTimeout(() => held.delete("KeyH"), 480);
+    }
+    if (a === "sound") {
+      o.mute = !o.mute;
+      notify(o.mute ? "Sound off" : "Sound on");
+    }
+    if (a === "full") {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (document.documentElement.requestFullscreen)
+        document.documentElement
+          .requestFullscreen()
+          .catch(() => notify("Fullscreen unavailable"));
+      else notify("Fullscreen unavailable");
+    }
+    if (a === "camera") changeCamera(view + 1);
+    if (/^cam\d/.test(a)) changeCamera(Number(a.slice(-1)));
+    if (a === "recover") recover();
+    if (a === "repair") {
+      p.damage = 0;
+      notify("Vehicle repaired");
+    }
+    if (a === "lights") {
+      lightOverride = !lightsOn();
+      notify(lightOverride ? "Lights on" : "Lights off");
+    }
+    if (a === "hazard" || a === "left" || a === "right") {
+      let i = a === "hazard" ? 2 : a === "left" ? -1 : 1;
+      signal = signal === i ? 0 : i;
+    }
+    if (a === "wiper") {
+      wipers = !wipers;
+      notify(wipers ? "Automatic wipers" : "Wipers off");
+    }
+    if (a === "hud") o.display = !o.display;
+    if (a === "save")
+      notify(
+        persist(saved + "preset")
+          ? "Drive preset saved"
+          : "Storage unavailable",
+      );
+    if (a === "default" || a === "restore") {
+      const next = a === "default" ? fresh() : read(saved + "preset");
+      if (!next.paint) {
+        notify("No saved preset");
+        return;
+      }
+      Object.assign(o, next);
+      rebuild();
+      setMode(play);
+      notify(a === "default" ? "Defaults restored" : "Preset applied");
+    }
+    ui.draw(play);
+    persist();
+  }
+  document.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-act]");
+    if (b) act(b.dataset.act);
+  });
+  dialog.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    act("close");
+  });
+  dialog.addEventListener("click", (e) => {
+    if (e.target === dialog) act("close");
+  });
+  dialog.addEventListener("input", (e) => {
+    const field = e.target as HTMLInputElement,
+      k = field.dataset.set;
+    if (!k) return;
+    o[k] =
+      field.type === "checkbox"
+        ? field.checked
+        : field.type === "range"
+          ? +field.value
+          : field.value;
+    if (k === "autoLights") lightOverride = null;
+    const out = $("#out" + k);
+    if (out)
+      out.textContent =
+        k === "time"
+          ? String(Math.floor(o.time)).padStart(2, "0") +
+            ":" +
+            String(Math.floor(o.time * 60 + 0.00001) % 60).padStart(2, "0")
+          : field.value;
+    if (
+      k === "steer" &&
+      o.steer === "Tilt" &&
+      (window as any).DeviceOrientationEvent?.requestPermission
+    )
+      (window as any).DeviceOrientationEvent.requestPermission().catch(() => {
+        o.steer = "Buttons";
+        persist();
+      });
+    ui.draw(play);
+    persist();
+  });
+  window.addEventListener("deviceorientation", (e) => {
+    tiltAxis = clamp(
+      (innerWidth > innerHeight
+        ? (screen.orientation?.angle === 270 ? -1 : 1) * e.beta
+        : e.gamma) / 27,
+      -1,
+      1,
+    );
+  });
+  window.addEventListener("keydown", (e) => {
+    if (dialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === "Tab") return;
+    if (
+      ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(
+        e.code,
+      )
+    )
+      e.preventDefault();
+    if (e.repeat) return;
+    held.add(e.code);
+    const a = play
+      ? {
+          Escape: "pause",
+          KeyP: "pause",
+          KeyC: "camera",
+          KeyR: "recover",
+          KeyT: "repair",
+          KeyJ: "city",
+          KeyG: "garage",
+          KeyF: "weather",
+          KeyV: "wiper",
+          KeyL: "lights",
+          KeyX: "hazard",
+          KeyQ: "left",
+          KeyE: "right",
+          KeyU: "hud",
+          KeyM: "sound",
+        }[e.code]
+      : {
+          Enter: "drive",
+          ArrowLeft: "prev",
+          ArrowRight: "next",
+          KeyM: "sound",
+        }[e.code];
+    if (a) {
+      e.preventDefault();
+      act(a);
+    }
+  });
+  window.addEventListener("keyup", (e) => held.delete(e.code));
+  window.addEventListener("blur", () => {
+    clear();
+    if (play && !dialog.open) show("pause");
+  });
+  window.addEventListener("pagehide", () => persist());
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      clear();
+      if (play && !dialog.open) show("pause");
+      persist();
+    }
+  });
+  document.querySelectorAll<HTMLElement>("[data-key]").forEach((el) => {
+    el.onpointerdown = (e) => {
+      el.setPointerCapture(e.pointerId);
+      touchKeys.set(e.pointerId, el.dataset.key);
+      el.classList.add("pressed");
+    };
+    el.onlostpointercapture = (e) => {
+      touchKeys.delete(e.pointerId);
+      el.classList.remove("pressed");
+    };
+  });
+  canvas.onpointerdown = (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  };
+  canvas.onlostpointercapture = (e) => fingers.delete(e.pointerId);
+  canvas.onpointermove = (e) => {
+    const a = fingers.get(e.pointerId);
+    if (!a) return;
+    let d = e.clientX - a.x,
+      v = e.clientY - a.y;
+    if (fingers.size > 1) {
+      let b = Array.from(fingers.values()).find((n) => n !== a);
+      zoom = clamp(
+        zoom +
+          (Math.hypot(a.x - b.x, a.y - b.y) -
+            Math.hypot(e.clientX - b.x, e.clientY - b.y)) *
+            0.004,
+        0.62,
+        1.5,
+      );
+    } else if (!play) carAngle += d * 0.009;
+    else {
+      drag += d * 0.007;
+      tilt = clamp(tilt + v * 0.005, -0.27, 1.1);
+      lastLook = t;
+    }
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  };
+  canvas.onwheel = (e) => {
+    zoom = clamp(zoom + e.deltaY * 0.00055, 0.62, 1.5);
+  };
+  function frame(now: number) {
+    const pad = pollPad(act, play, dialog.open);
+    if (
+      !first &&
+      (!play || dialog.open) &&
+      width === innerWidth &&
+      height === innerHeight &&
+      lastFrame ===
+        [
+          play,
+          o.route,
+          view,
+          o.car,
+          o.paint[o.car],
+          carAngle,
+          width,
+          height,
+          scale,
+          zoom,
+          o.time,
+          weather(),
+          o.exposure,
+          o.reflect,
+          o.shadows,
+          o.fog,
+          o.bloom,
+          o.quality,
+        ].join(",")
+    ) {
+      lastTime = now;
+      requestAnimationFrame(frame);
+      return;
+    }
+    const dt = clamp((now - lastTime) / 1000, 0, 0.115);
+    lastTime = now;
+    const active = play && !dialog.open;
+    if (active) {
+      frames++;
+      sample += Math.min(1, dt);
+      if (sample > 3) {
+        if (o.quality === "Auto") {
+          let fps = frames / sample;
+          auto = clamp(
+            auto + (fps < 28 ? -0.16 : fps > 53 ? 0.07 : 0),
+            0.67,
+            1.45,
+          );
+        }
+        frames = sample = 0;
+      }
+    }
+    resize();
+    const w = weather(),
+      mode = { ...o, weather: w, shadows: o.shadows && !low };
+    const input = {
+      gas: +down("KeyW", "ArrowUp", "KeyI") || pad.gas,
+      brake: +down("KeyS", "ArrowDown", "KeyK") || pad.brake,
+      hand: down("Space") || pad.hand,
+      turn:
+        +down("KeyD", "ArrowRight") - +down("KeyA", "ArrowLeft") ||
+        pad.turn ||
+        (o.steer === "Tilt" ? tiltAxis : 0),
+    };
+    if (active) {
+      t += dt;
+      acc += dt;
+      o.time = (o.time + (dt * o.clock) / 3600) % 24;
+      while (acc >= 1 / 100) {
+        drive(p, road, mode, input, 0.01);
+        acc -= 0.01;
+        if (
+          road.city &&
+          o.cityExit &&
+          Math.abs(p.s) >= 345 &&
+          Math.abs(p.x) < 8.88
+        ) {
+          const speed = Math.abs(p.v);
+          o.route = exitRoute;
+          setMode(true, true);
+          p.v = Math.min(26, speed);
+          notify("City exit · " + routes[o.route]);
+          persist();
+          break;
+        }
+      }
+      if (o.orbitReset && view !== 6 && t - lastLook > 2 && !fingers.size) {
+        drag *= Math.exp(-dt * 3);
+        tilt *= Math.exp(-dt * 3);
+      }
+    }
+    const ox = nearest(p.x, 500),
+      os = nearest(p.s, 500);
+    land.stream(road, p.x, p.s, ox, os, !play, low, mode, t);
+    if (active) fleet.update(p, road, mode, dt, ox, os, t);
+    atm.draw(mode, !play);
+    const pos = V(play ? p.x - ox : 0, play ? road.y(p.s) : 0, os - p.s);
+    player.root.position.copy(pos);
+    player.root.rotation.order = "YXZ";
+    player.root.rotation.y = play ? -p.yaw : carAngle;
+    player.root.rotation.x = play ? road.pitch(p.s) * Math.cos(p.yaw) : 0;
+    const which = down("KeyB") ? 4 : view,
+      inside = play && (which === 1 || which === 5);
+    const lights = lightsOn();
+    if (active) fx.update(p, road, dt, ox, os, w, lights);
+    player.update(
+      p,
+      input.brake || input.hand,
+      play ? lights : true,
+      Math.sin(t * 7) > 0 ? signal : 0,
+      inside,
+      low && !play,
+    );
+    audio.play(p, o, input.gas, inside, down("KeyH"), active);
+    if (!play) {
+      const tall = width / height < 1.02;
+      cam.fov = tall ? 43 : 33;
+      const dist = tall
+        ? (6.94 / (width / height)) * zoom
+        : Math.max(7.97, 13.68 / (width / height)) * zoom;
+      cam.position.set(0.71 * dist, 1.21 + dist * 0.073, -0.704 * dist);
+      cam.lookAt(0, 0.758, 0);
+      cam.setViewOffset(
+        width,
+        height,
+        tall ? 0 : -width * 0.111,
+        tall ? -height * (width > 740 ? 0.105 : 0.004) : -height * 0.003,
+        width,
+        height,
+      );
+    } else {
+      if (cam.view?.enabled) cam.clearViewOffset();
+      cam.fov = o.fov + Math.min(8, Math.abs(p.v) * 0.11);
+      camYaw +=
+        Math.atan2(Math.sin(p.yaw - camYaw), Math.cos(p.yaw - camYaw)) *
+        (1 - Math.exp(-dt * 8));
+      const orbit = [0, 6, 7, 8].includes(which),
+        a =
+          (orbit ? camYaw : p.yaw) +
+          (which === 6 ? 0.85 : which === 7 ? 0.94 * Math.sin(t * 0.32) : 0) +
+          drag;
+      const dir = V(Math.sin(a), 0, -Math.cos(a)),
+        side = V(Math.cos(a), 0, Math.sin(a));
+      const offset = (right, up, forward) =>
+        pos
+          .clone()
+          .addScaledVector(side, right)
+          .addScaledVector(dir, forward)
+          .add(V(0, up, 0));
+      let dest;
+      if (orbit) {
+        const d = (which === 8 ? 14 : which === 7 ? 10 : o.camDist) * zoom,
+          h = which === 8 ? 14 : which === 7 ? 1.5 : 2.5;
+        const angle = clamp(tilt, -0.18, 1.3);
+        cam.position.copy(
+          offset(
+            0,
+            Math.max(
+              1,
+              h + d * Math.sin(angle) - d * road.pitch(p.s) * Math.cos(a),
+            ),
+            -d * Math.cos(angle),
+          ),
+        );
+        dest = offset(0, 0.88, which === 6 || which === 7 ? 0 : 4);
+      } else {
+        let [right, y, z] = {
+          1: [0.38, 1.19, -0.05],
+          2: [0, 1.11, 1.16],
+          3: [0, 0.44, 2.5],
+          4: [0, 1.24, -2.45],
+          5: [-0.39, 1.22, -0.09],
+          9: [1.22, 0.44, 0.46],
+        }[which];
+        cam.position.copy(
+          V(right, y + (o.car === 2 ? 0.16 : 0), -z)
+            .applyQuaternion(player.root.quaternion)
+            .add(pos),
+        );
+        dest = cam.position
+          .clone()
+          .addScaledVector(dir, which === 4 ? -1 : 1)
+          .add(
+            V(
+              0,
+              Math.sin(tilt) +
+                road.pitch(p.s) * Math.cos(a) * (which === 4 ? -1 : 1) -
+                0.047,
+              0,
+            ),
+          );
+        cam.fov *= zoom;
+      }
+      cam.position.y = Math.max(
+        cam.position.y,
+        road.y(os - cam.position.z) + 0.255,
+      );
+      cam.position.y +=
+        (p.impact * 0.11 + Math.min(0.009, Math.abs(p.v) * 0.00013)) *
+        Math.sin(t * 91) *
+        o.shake *
+        0.02;
+      cam.lookAt(dest);
+      if (orbit && width / height < 1) cam.fov = clamp(cam.fov + 13, 50, 102);
+    }
+    cam.updateProjectionMatrix();
+    atm.follow(cam, pos);
+    for (let k of ["#navigation", "#status", "#speed"])
+      $(k).hidden = !o.display;
+    drawHud(p, o, road, t, which, w, lights, signal, !play, wipers, low);
+    const sig = [
+      play,
+      o.route,
+      which,
+      o.car,
+      o.paint[o.car],
+      carAngle,
+      width,
+      height,
+      scale,
+      zoom,
+      o.time,
+      w,
+      o.exposure,
+      o.reflect,
+      o.shadows,
+      o.fog,
+      o.bloom,
+      o.quality,
+    ].join(",");
+    if (first || active || lastFrame !== sig) {
+      renderer.render(scene, cam);
+      lastFrame = sig;
+    }
+    if (first) {
+      $("#load").hidden = true;
+      first = false;
+    }
+    requestAnimationFrame(frame);
+  }
+  setMode(false);
+  if (import.meta.env.DEV)
+    (window as any).inspectDrive = () => ({
+      p,
+      api,
+      road,
+      play,
+      view,
+      cam,
+      land,
+      renderer,
+      scene,
+    });
+  requestAnimationFrame(frame);
+}
+function fail(msg) {
+  $("#load").hidden = false;
+  $("#load p").textContent =
+    "Graphics could not start. Enable hardware acceleration or try a recent browser. " +
+    String(msg).slice(0, 170);
+}
+window.addEventListener("error", (e) => {
+  if (!$("#load").hidden) fail(e.message);
+});
+run().catch((e) => {
+  console.error(e);
+  fail(e.message);
+});

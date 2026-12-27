@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <title>Ananta Arcade · Free Drive</title>
+    <meta name="theme-color" content="#111820" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <canvas id="fx"></canvas>
+    <div id="hud" hidden>
+      <div id="navigation">
+        <canvas id="map" width="300" height="300"></canvas>
+        <div><strong id="way"></strong><span id="trip"></span></div>
+      </div>
+      <div id="status"></div>
+      <div id="speed">
+        <div><i id="gear">1</i><b id="kmh">000</b> KM/H</div>
+        <aside><u></u></aside>
+        <small id="meters"></small>
+      </div>
+      <div id="touch">
+        <div id="turn"></div>
+        <div id="pedal"></div>
+      </div>
+      <div id="hint">
+        W A S D &nbsp; DRIVE &nbsp; · &nbsp; C &nbsp; CAMERA &nbsp; · &nbsp; ESC
+        &nbsp; PAUSE
+      </div>
+    </div>
+    <div id="garage">
+      <header>
+        <div class="mark"><i></i><i></i><i></i></div>
+        <div>ANANTA<small>ARCADE</small></div>
+      </header>
+      <section id="selection">
+        <div id="series">
+          <span id="index"></span><em></em><span id="type"></span>
+        </div>
+        <h1 id="car"></h1>
+        <div id="specs"></div>
+        <div id="colors"></div>
+        <div id="switch">
+          <button aria-label="Previous car" data-act="prev"></button>
+          <div></div>
+          <button aria-label="Next car" data-act="next"></button>
+        </div>
+      </section>
+      <footer>
+        <button data-act="route"></button><button data-act="weather"></button
+        ><button data-act="drive"></button>
+      </footer>
+    </div>
+    <nav></nav>
+    <div id="notice" role="status"></div>
+    <dialog><div id="panel"></div></dialog>
+    <section id="load">
+      <div class="mark"><i></i><i></i><i></i></div>
+      <h2>ANANTA</h2>
+      <p>Preparing your drive…</p>
+    </section>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

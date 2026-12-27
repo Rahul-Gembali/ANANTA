@@ -1,0 +1,253 @@
+// @drive/routes — metres, seconds and radians. s increases toward world -Z.
+export const routes = [
+  "Konkan Coast",
+  "Western Ghats",
+  "Monsoon Forest",
+  "Jaipur City",
+  "Thar Desert",
+  "Snow Pass",
+  "Grand Tour",
+];
+export const cars = [
+  {
+    name: "Vayu GT",
+    type: "Grand tourer",
+    speed: 296,
+    power: 505,
+    launch: 3.8,
+    grip: 1,
+    colors: ["#fd5517", "#f5eee4", "#1a94a7", "#ffc245", "#781e35", "#343948"],
+  },
+  {
+    name: "Tejas R",
+    type: "Track coupé",
+    speed: 328,
+    power: 690,
+    launch: 3.1,
+    grip: 1.08,
+    colors: ["#d82934", "#efebdc", "#2861c7", "#aeed4b", "#73398e", "#32333c"],
+  },
+  {
+    name: "Arka X",
+    type: "Sport crossover",
+    speed: 243,
+    power: 370,
+    launch: 5.4,
+    grip: 0.91,
+    colors: ["#416c58", "#e1dfd9", "#ab8b62", "#427096", "#c84e2a", "#363640"],
+  },
+];
+export const defaults = {
+  car: 0,
+  paint: [0, 0, 0],
+  route: 0,
+  time: 17.7,
+  clock: 0,
+  weather: "Clear",
+  traffic: 4,
+  physics: "Arcade",
+  damage: true,
+  grip: true,
+  quality: "Auto",
+  volume: 45,
+  mute: false,
+  fov: 62,
+  shake: 25,
+  autoLights: true,
+  assist: 60,
+  shadows: true,
+  reflect: true,
+  display: true,
+  steer: "Buttons",
+  seed: 23,
+  fog: 0,
+  bloom: true,
+  steerSpeed: 55,
+  touchSize: 100,
+  orbitReset: true,
+  exposure: 100,
+  camDist: 6.8,
+  trafficSpeed: 85,
+  weatherIntensity: 80,
+  wetness: 0,
+  wind: 18,
+  volumeMotor: 75,
+  volumeWorld: 75,
+  volumeTyre: 75,
+  cityExit: true,
+};
+export const clamp = (n, l = 0, h = 1) => Math.min(h, Math.max(l, n));
+export const mix = (a, b, t) => a + (b - a) * t;
+export const rand = (n) => {
+  let x = Math.sin(n * 143.896 + 39.77) * 47135.31;
+  return x - Math.floor(x);
+};
+export function random(seed: number) {
+  return () => rand(seed++);
+}
+export const nearest = (n, unit = 112) => Math.round(n / unit) * unit;
+export const biome = (s, r) =>
+  r === 6
+    ? [0, 1, 2, 4, 5, 2, 1, 0][((Math.floor((s + 200) / 1200) % 8) + 8) % 8]
+    : r;
+export class Road {
+  id: number;
+  seed: number;
+  constructor(id = 0, seed = 23) {
+    this.id = id;
+    this.seed = seed;
+  }
+  get city() {
+    return this.id === 3;
+  }
+  x(s) {
+    if (this.city) return 0;
+    let k = s + (this.seed - 23) * 87;
+    return (
+      35 * Math.sin(k / 126) - 12 * Math.sin(k / 58) + 8 * Math.sin(k / 39)
+    );
+  }
+  y(s) {
+    if (this.city) return 0;
+    let k = s + (this.seed - 23) * 41;
+    return (
+      (this.id === 0 ? 0.35 : 1) *
+      (8 * Math.sin(k / 173) + 2.8 * Math.cos(k / 77))
+    );
+  }
+  yaw(s) {
+    return Math.atan((this.x(s + 1) - this.x(s - 1)) / 2);
+  }
+  pitch(s) {
+    return Math.atan((this.y(s + 1) - this.y(s - 1)) / 2);
+  }
+  inside(x, s) {
+    return this.city
+      ? Math.min(Math.abs(x - nearest(x)), Math.abs(s - nearest(s))) <= 8.9 &&
+          Math.max(Math.abs(x), Math.abs(s)) < 345
+      : Math.abs(x - this.x(s)) < 8.55;
+  }
+}
+export function initial(road: Road, s = 0) {
+  return {
+    x: road.x(s) - 2.12,
+    s,
+    yaw: road.yaw(s),
+    v: 0,
+    side: 0,
+    steer: 0,
+    wheel: 0,
+    dist: 0,
+    damage: 0,
+    impact: 0,
+    slip: 0,
+    roll: 0,
+    tilt: 0,
+    rpm: 850,
+    gear: 1,
+    cool: 0,
+  };
+}
+export type Driver = ReturnType<typeof initial>;
+export function impact(p: Driver, strength: number, damage: boolean) {
+  if (p.cool > 0) return;
+  p.cool = 0.55;
+  p.impact = clamp(strength / 20, 0.1, 1);
+  if (damage) p.damage = clamp(p.damage + strength * 0.012);
+}
+// @physics/handling — assisted arcade and slip-based handling share one integrator
+export function drive(
+  p: Driver,
+  road: Road,
+  opts: typeof defaults,
+  input: { turn: number; gas: number; brake: number; hand: boolean },
+  dt: number,
+) {
+  const car = cars[opts.car],
+    sim = opts.physics !== "Arcade",
+    wet = opts.grip
+      ? 1 -
+        Math.max(
+          opts.wetness * 0.0026,
+          (({ Rain: 0.23, Storm: 0.36, Snow: 0.41 }[opts.weather] || 0) *
+            opts.weatherIntensity) /
+            80,
+        )
+      : 1;
+  const old = p.v,
+    sign = Math.sign(old),
+    speed = Math.abs(old),
+    tire = car.grip * wet * (input.hand ? 0.36 : 1);
+  p.impact *= Math.exp(-dt * 6);
+  p.cool = Math.max(0, p.cool - dt);
+  let a =
+    input.gas *
+      (old < -0.3 ? 16 : (32.8 / car.launch) * (1 - 0.5 * clamp(speed / 90))) -
+    input.brake * (old > 0.3 ? 15 * tire : 4.3);
+  if (input.hand) a = -sign * Math.min(speed / dt, 8);
+  const friction =
+    0.52 + 0.00035 * speed * speed + Math.abs(p.steer) * speed * 0.032;
+  if (!a || sign === Math.sign(a)) a -= sign * Math.min(speed / dt, friction);
+  p.v = clamp(old + a * dt, -13, car.speed / 3.6);
+  if (sign * p.v < 0 && speed > 0.08) p.v = 0;
+  p.steer = mix(
+    p.steer,
+    input.turn,
+    1 - Math.exp(-dt * (input.turn ? 4 + opts.steerSpeed / 12 : 10)),
+  );
+  const steer =
+    (p.steer * 0.59) /
+    (1 + speed * (sim ? 0.064 : 0.072) + speed * speed * 0.00075);
+  const demand = (p.v * Math.tan(steer)) / 2.7;
+  const maxRate = ((sim ? 11 : 17) * Math.sqrt(tire)) / Math.max(7, speed);
+  let omega = clamp(demand, -maxRate, maxRate) * (input.hand ? 1.65 : 1);
+  if (!road.city && speed > 3 && !input.turn && !input.hand && opts.assist) {
+    const t = road.yaw(p.s + sign * speed * 0.32),
+      diff = Math.atan2(Math.sin(t - p.yaw), Math.cos(t - p.yaw));
+    if (Math.abs(diff) < 0.67)
+      omega += clamp(diff * opts.assist * 0.055, -maxRate, maxRate);
+  }
+  p.yaw += omega * dt;
+  p.side += (-omega * p.v - p.side * tire * (sim ? 5 : 10)) * dt;
+  p.side = clamp(p.side, -speed * 0.7, speed * 0.7);
+  p.slip = clamp(Math.abs(p.side) / 6 + (input.hand ? speed / 16 : 0));
+  const xx = p.x + (Math.sin(p.yaw) * p.v + Math.cos(p.yaw) * p.side) * dt,
+    ss = p.s + (Math.cos(p.yaw) * p.v - Math.sin(p.yaw) * p.side) * dt;
+  if (
+    road.inside(xx, ss) ||
+    (road.city && opts.cityExit && Math.abs(xx) < 8.8 && Math.abs(ss) >= 344)
+  ) {
+    p.x = xx;
+    p.s = ss;
+  } else {
+    impact(p, Math.max(speed * 0.23, Math.abs(xx - p.x) / dt), opts.damage);
+    if (!road.city) {
+      p.s = ss;
+      p.x = road.x(ss) + Math.sign(xx - road.x(ss)) * 8.36;
+      const ang = road.yaw(ss);
+      p.yaw =
+        ang +
+        (Math.cos(p.yaw - ang) < 0 ? Math.PI : 0) -
+        Math.sign(p.x - road.x(ss)) * 0.055;
+      p.v *= 0.8;
+    } else {
+      p.v *= -0.24;
+    }
+    p.side = 0;
+  }
+  p.dist += Math.abs(p.v) * dt;
+  p.wheel += (p.v * dt) / 0.36;
+  p.roll = mix(p.roll, omega * p.v * 0.005, dt * 6);
+  p.tilt = mix(p.tilt, ((p.v - old) / dt) * 0.004, dt * 5);
+  const gears = [0, 14, 24, 36, 49, 65, 90, 120];
+  p.gear = p.v < -0.15 ? -1 : gears.slice(1).findIndex((n) => speed < n) + 1;
+  p.rpm = mix(
+    p.rpm,
+    clamp(
+      850 + (speed / gears[Math.max(1, p.gear)]) * 5950 + input.gas * 400,
+      850,
+      7650,
+    ),
+    dt * 9,
+  );
+}
