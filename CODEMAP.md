@@ -8,7 +8,12 @@ Search the exact symbol or marker in the indicated module. Start with the smalle
 | Curve, height, lanes, city limits | src/drive.ts | Road, biome |
 | Acceleration, grip, collision response | src/drive.ts | drive, impact |
 | Car panels, wheels, glass, lamps | src/car.ts | vehicle, @vehicle/body, @vehicle/greenhouse |
-| City architecture, palm trees, highway, materials | src/world.ts | cityCell, palm, asphalt, create |
+| City architecture, palm trees, highway, materials | src/world.ts | cityCell, palm, asphaltMat, create |
+| Downloaded assets, compressed Vayu mesh | src/assets.ts | loadAssets, pbr, concept |
+| Jaipur signs, gate, shops and auto-rickshaws | src/heritage.ts | market, gate, trafficAuto |
+| Foliage | src/groves.ts | groveKit, plant, light |
+| Coastal mirror and caustics | src/ocean.ts | ocean, lightField |
+| Volumetric fog | src/volume.ts | atmosphereVolume |
 | Terrain stream and disposal | src/world.ts | stream, reset |
 | Fog, colour palette and lighting | src/sky.ts | palette, draw, follow |
 | Shared geometry and textures | src/mesh.ts | sheet, place, canvas, clean |

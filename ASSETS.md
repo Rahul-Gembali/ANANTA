@@ -1,0 +1,25 @@
+# Ananta Arcade asset credits
+
+## Vayu GT
+
+The body in `src/assets/vayu.bin` adapts [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), © 2024 Darmstadt Graphics Group GmbH. Model and textures by Eric Chadwick. Licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). The source was based on [Unity Fan's public-domain Concept Car 004](https://sketchfab.com/3d-models/free-concept-car-004-public-domain-cc0-4cba124633eb494eadc3bb0c4660ad7e).
+
+This adaptation removes the original texture set, emblems, wheels and some interior parts. It simplifies, rescales, quantizes and compresses the mesh, replaces the materials and adds game-specific wheels, lighting, a fictional plate and damage deformation. The name and specifications are fictional. The original creators do not endorse the game.
+
+## Poly Haven
+
+These assets are released under [CC0](https://polyhaven.com/license). Maps are resized and encoded as WebP. Packed maps provide ambient occlusion and roughness. Tree and shrub meshes are rendered to transparent images. Panoramas are converted from HDR and composited with procedural skies.
+
+- [Asphalt 02](https://polyhaven.com/a/asphalt_02) and [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) by Rob Tuytel
+- [Red Sandstone Wall](https://polyhaven.com/a/red_sandstone_wall) by Amal Kumar
+- [Rock Face](https://polyhaven.com/a/rock_face) by Greg Zaal and Dario Barresi
+- [Island Tree 01](https://polyhaven.com/a/island_tree_01) by Rob Tuytel and Rico Cilliers
+- [Snow 02](https://polyhaven.com/a/snow_02) and [Sand 01](https://polyhaven.com/a/sand_01) by Rob Tuytel
+- [Pine Sapling Small](https://polyhaven.com/a/pine_sapling_small) by Rob Tuytel and Rico Cilliers
+- [Shrub 01](https://polyhaven.com/a/shrub_01) by Rico Cilliers
+- [Kloofendal 48d Partly Cloudy Pure Sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) by Greg Zaal and Jarod Guest
+- [Belfast Sunset Pure Sky](https://polyhaven.com/a/belfast_sunset_puresky) by Dimitrios Savva, Greg Zaal and Jarod Guest
+
+## Runtime and typography
+
+Three.js, fflate, Space Grotesk, Barlow Condensed and Noto Sans Devanagari licence texts are included in the licenses folder and in the portable build. The city layout, street art, traffic, other two player vehicles and engine audio are generated in code.

@@ -1,3 +1,4 @@
+import { img } from "./assets";
 import { T, canvas, tex, place, basic, V } from "./mesh";
 import { random, clamp, mix } from "./drive.ts";
 const palette = [
@@ -59,10 +60,23 @@ export function sky(scene: T.Scene, software = false) {
     ctx.fillRect(774, 60, 63, 139);
   });
   const env = tex(
-    canvas(256, 128, (ctx) => ctx.drawImage(reflection, 0, 0, 256, 128)),
+    canvas(512, 256, (ctx) => {
+      ctx.drawImage(reflection, 0, 0, 512, 256);
+      ctx.drawImage(
+        img("kloofendal_48d_partly_cloudy_puresky"),
+        0,
+        0,
+        2048,
+        927,
+        0,
+        0,
+        512,
+        116,
+      );
+    }),
   );
   env.mapping = T.EquirectangularReflectionMapping;
-  scene.environment = software ? null : env;
+  scene.environment = env;
   let prev = "",
     night = false,
     light = 1;
@@ -123,6 +137,20 @@ export function sky(scene: T.Scene, software = false) {
       g.addColorStop(i, css(pal[j]));
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 3072, 1024);
+    if (!night) {
+      const dusk = t > 16.5 || t < 7.8;
+      ctx.save();
+      ctx.globalCompositeOperation = dusk ? "soft-light" : "source-over";
+      ctx.globalAlpha = rainy ? 0.43 : dusk ? 0.94 : 0.9;
+      const photo = img(
+        dusk
+          ? "belfast_sunset_puresky"
+          : "kloofendal_48d_partly_cloudy_puresky",
+      );
+      ctx.drawImage(photo, -1477, 0, 3072, 1024);
+      ctx.drawImage(photo, 1595, 0, 3072, 1024);
+      ctx.restore();
+    }
     if (night)
       for (let i = 0; i < 1300; i++) {
         ctx.fillStyle = "rgba(255,255,252," + rand() * 0.8 + ")";
@@ -162,7 +190,7 @@ export function sky(scene: T.Scene, software = false) {
       );
       ctx.fill();
     }
-    for (let i = 0; i < 135; i++) {
+    for (let i = 0; i < 16; i++) {
       let cx = rand() * 3072,
         cy = 340 + rand() * 161,
         sz = (0.2 + rand()) * (rainy ? 2 : 1);
@@ -191,8 +219,8 @@ export function sky(scene: T.Scene, software = false) {
         let m =
           (0.5 + 0.5 * Math.cos((((j - x) * Math.PI * 2) / 3072) * 6)) ** 5;
         let y =
-          477 +
-          k * 10 +
+          487 +
+          k * 7 +
           Math.sin(j * 0.022 + k * 12) * 17 +
           Math.sin(j * 0.056 + k * 3) * 5 +
           h +
@@ -221,7 +249,7 @@ export function sky(scene: T.Scene, software = false) {
         o.fog * 0.00018;
     const e = o.exposure * 0.01;
     sun.color.copy(night ? C("#acccff") : pal[3]).lerp(pal[2], 0.29);
-    sun.intensity = (rainy ? 0.72 : night ? 0.32 : 2.58) * e;
+    sun.intensity = (rainy ? 0.98 : night ? 0.38 : 3.26) * e;
     ambient.color.copy(pal[1]).lerp(C("#fffafa"), 0.52);
     ambient.groundColor.set(night ? 0x43466a : 0xd0af9a);
     ambient.intensity = (night ? 0.59 : rainy ? 1.36 : 1.55) * e;
@@ -238,6 +266,7 @@ export function sky(scene: T.Scene, software = false) {
       far: 150,
     });
     sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.radius = 2.4;
     sun.shadow.bias = -0.00034;
     sun.shadow.normalBias = 0.025;
     return { night, light };

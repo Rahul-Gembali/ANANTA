@@ -40,7 +40,7 @@ export const cars = [
 export const defaults = {
   car: 0,
   paint: [0, 0, 0],
-  route: 0,
+  route: 3,
   time: 17.7,
   clock: 0,
   weather: "Clear",
@@ -56,6 +56,11 @@ export const defaults = {
   autoLights: true,
   assist: 60,
   shadows: true,
+  volumetric: true,
+  aces: true,
+  planar: true,
+  transmission: true,
+  caustics: true,
   reflect: true,
   display: true,
   steer: "Buttons",
@@ -86,10 +91,24 @@ export function random(seed: number) {
   return () => rand(seed++);
 }
 export const nearest = (n, unit = 112) => Math.round(n / unit) * unit;
-export const biome = (s, r) =>
-  r === 6
-    ? [0, 1, 2, 4, 5, 2, 1, 0][((Math.floor((s + 200) / 1200) % 8) + 8) % 8]
-    : r;
+// Continuous, seeded value noise. The same distance recreates the same road
+// after crossing a floating origin in either direction.
+export function noise(q: number, seed: number) {
+  const i = Math.floor(q),
+    t = q - i;
+  return mix(
+    rand(i + seed * 431),
+    rand(i + 1 + seed * 431),
+    t * t * (3 - 2 * t),
+  );
+}
+export function biome(s: number, r: number, seed = 23) {
+  if (r !== 6) return r;
+  const section = Math.floor((s + 240) / 1200),
+    group = Math.floor(section / 5);
+  const stride = group === 0 ? 1 : 1 + Math.floor(rand(seed + group * 397) * 4);
+  return [0, 1, 2, 4, 5][((section - group * 5) * stride) % 5];
+}
 export class Road {
   id: number;
   seed: number;
@@ -104,15 +123,21 @@ export class Road {
     if (this.city) return 0;
     let k = s + (this.seed - 23) * 87;
     return (
-      35 * Math.sin(k / 126) - 12 * Math.sin(k / 58) + 8 * Math.sin(k / 39)
+      31 * Math.sin(k / 126) -
+      10 * Math.sin(k / 58) +
+      6 * Math.sin(k / 39) +
+      52 * (noise(k / 354, this.seed) - 0.5) +
+      7 * (noise(k / 167, this.seed + 15) - 0.5)
     );
   }
   y(s) {
     if (this.city) return 0;
     let k = s + (this.seed - 23) * 41;
     return (
-      (this.id === 0 ? 0.35 : 1) *
-      (8 * Math.sin(k / 173) + 2.8 * Math.cos(k / 77))
+      (this.id === 0 ? 0.35 : this.id === 6 ? 0.62 : 1) *
+      (7 * Math.sin(k / 173) +
+        2.55 * Math.cos(k / 77) +
+        4.5 * (noise(k / 480, this.seed + 27) - 0.5))
     );
   }
   yaw(s) {

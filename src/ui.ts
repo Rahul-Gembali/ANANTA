@@ -207,7 +207,8 @@ export function interfaceFor(o: typeof defaults) {
             ),
           )
           .join("") +
-        "<p>Changing routes resets your position. Your vehicle, paint and preferences stay with you.</p>";
+        row("Highway seed", "seed", null, 1, 999, 1) +
+        "<p>Choose a route to apply its seed. Changing routes resets your position. Your vehicle, paint and preferences stay with you.</p>";
     if (page === "weather")
       html +=
         row("Time of day", "time", null, 0, 23.99, 0.01) +
@@ -252,7 +253,12 @@ export function interfaceFor(o: typeof defaults) {
         api +
         "</h4>" +
         row("Quality", "quality", ["Auto", "Low", "Medium", "High", "Ultra"]) +
-        row("Shadows", "shadows") +
+        row("Soft sun shadows", "shadows") +
+        row("ACES filmic tone mapping", "aces") +
+        row("Volumetric fog", "volumetric") +
+        row("Coastal reflections", "planar") +
+        row("Leaf translucency", "transmission") +
+        row("Water caustics", "caustics") +
         row("Reflections", "reflect") +
         row("Sun glow", "bloom") +
         row("Exposure", "exposure", null, 55, 145) +
@@ -266,6 +272,7 @@ export function interfaceFor(o: typeof defaults) {
         b("save", "Save current preset") +
         b("restore", "Load saved preset") +
         b("default", "Reset preferences") +
+        `<h4>Asset credits</h4><p>Vayu GT adapts <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept" target="_blank" rel="noopener">Car Concept</a> by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Simplified body with replacement materials and wheels. Scenery uses Poly Haven assets. <a href="https://github.com/Rahul-Gembali/ananta-arcade/blob/main/ASSETS.md" target="_blank" rel="noopener">Full credits</a></p>` +
         b("close", "Done", "primary");
     if (page === "keys")
       html +=
@@ -289,7 +296,7 @@ export function interfaceFor(o: typeof defaults) {
               '<div class="keys">' + v[0] + "<kbd>" + v[1] + "</kbd></div>",
           )
           .join("") +
-        "<p>On touchscreens, hold GAS or BRAKE and steer with the arrows. Drag the view to orbit. Pinch to zoom. Hold BRAKE after stopping to reverse. In the city, turn at any junction. Take the central boulevard to either end to leave the city.</p><p>Standard gamepad · triggers for pedals, left stick to steer, A to start or cycle camera, X for handbrake, B to recover and Start to pause.</p>";
+        "<p>On touchscreens, hold GAS or BRAKE and steer with the arrows. Drag the view to orbit. Pinch to zoom. Hold BRAKE after stopping to reverse. In the city, turn at any junction. Drive north on the central boulevard for the previous highway or south for Grand Tour.</p><p>Standard gamepad · triggers for pedals, left stick to steer, A to start or cycle camera, X for handbrake, B to recover and Start to pause.</p>";
     $("#panel").innerHTML = html;
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;

@@ -29,6 +29,11 @@ with sync_playwright() as runner:
 
     step()
     assert page.locator("#garage").is_visible()
+    press("settings")
+    for setting in ["volumetric","caustics","planar","transmission","aces"]:
+        assert page.locator(f"[data-set={setting}]").is_checked()
+    assert page.locator("a[href*='creativecommons.org']").count() == 1
+    press("close")
     press("next")
     press("color2")
     press("drive")
@@ -39,6 +44,10 @@ with sync_playwright() as runner:
         step()
     page.keyboard.up("w")
     assert int(page.locator("#kmh").inner_text()) > 0
+    press("route")
+    press("setroute0")
+    step()
+    assert page.locator("#way").inner_text() == "Konkan Coast"
     press("camera")
     step()
     press("weather")

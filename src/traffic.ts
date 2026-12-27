@@ -1,3 +1,4 @@
+import { trafficAuto } from "./heritage";
 import { T, box, metal, basic, shade, clean } from "./mesh";
 import { clamp, impact, nearest, rand, Road } from "./drive.ts";
 // @traffic/lanes — two lanes per direction, grid cars alternate at timed intersections
@@ -15,6 +16,12 @@ export function traffic(scene: T.Scene) {
       black = metal(0x151922),
       back = basic(0xd22218),
       front = basic(0xffe6ba);
+    if (i % 4 === 0) {
+      trafficAuto(obj);
+      shade(obj, 2.6, 4.3, 0.035);
+      scene.add(obj);
+      return obj;
+    }
     let van = i % 5 === 2;
     box(obj, col, 0, 0.589, 0, 1.85, 0.77, 4.3).castShadow = true;
     box(

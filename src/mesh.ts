@@ -92,7 +92,7 @@ export function decal(
     canvas(512, 128, (c) => {
       c.fillStyle = bg;
       c.fillRect(0, 0, 512, 128);
-      c.font = "bold " + size + "px sans-serif";
+      c.font = "bold " + size + 'px "Noto Sans Devanagari", sans-serif';
       c.textAlign = "center";
       c.fillStyle = ink;
       c.fillText(str, 256, 92, 495);

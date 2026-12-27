@@ -2,7 +2,7 @@
 
 **[Play Ananta Arcade on GitHub Pages](https://rahul-gembali.github.io/ananta-arcade/)**
 
-A single-player browser driving game with an original Indian-inspired city, five road environments and a mixed Grand Tour. The vehicles, scenery, surface textures and engine sounds are generated locally. The game needs no sign-in, remote models, Blender installation or API key.
+A single-player browser driving game with an original Indian-inspired city, five road environments and a mixed Grand Tour. The game combines a licensed concept car, photographed materials, skies and foliage with procedural architecture, roads, two original cars and synthesized engine audio. See [asset sources and licences](ASSETS.md). The game needs no sign-in, remote models, Blender installation or API key.
 
 ## Play
 
@@ -10,7 +10,9 @@ For offline play, download **docs/index.html** and open it in a recent desktop b
 
 Choose a car with the arrows, select paint and drag to inspect it. Choose Route or Conditions before starting. Open Settings from the garage or during a paused drive to tune traffic, steering, handling, graphics, audio and camera behaviour. Choosing a different route resets the vehicle's position. Returning to the garage starts a new trip. Your last settings and a separate saved drive preset use local browser storage when available.
 
-Try Grand Tour at sunset with light traffic. The landscape changes roughly every 1.2 km. Press J to return to the city. Take the middle north–south boulevard to either end to leave the city again. The highway exit defaults to Konkan Coast if you started in the city.
+New players start in Jaipur City. Follow the central boulevard north through the sandstone gate to enter your previous highway, initially Konkan Coast. The south exit starts Grand Tour. Each exit changes scenes and carries over the car, damage and trip distance. Press J or use Return to city in the pause menu to teleport back.
+
+Grand Tour streams 80 m road sections in both directions. The first landscape change comes after 960 m and the rest follow every 1.2 km. Every 6 km includes coast, mountains, forest, desert and snow. To reproduce a journey, use the same Highway seed in Choose route and select the same route. Existing players keep their saved route until they choose another one.
 
 | Action | Keyboard or mouse |
 | --- | --- |
@@ -48,9 +50,27 @@ See CODEMAP.md for the feature index and TESTING.md for test coverage. Third-par
 
 ## Scope
 
-This playable build uses original procedural geometry, a stylized environment and simplified vehicle dynamics. The garage performance figures are fictional vehicle specifications. A fixed-step motion model approximates tire slip, weight transfer, steering assistance and gears. Cosmetic damage deforms parts of the body and draws cracks. Traffic uses lane-following and timed crossings. It can overlap at busy junctions. The city is a fictional grid inspired by Jaipur. Roadside establishments are scenery.
+This playable build uses a stylized fictional landscape and simplified vehicle dynamics. The garage performance figures are fictional vehicle specifications. A fixed-step motion model approximates tire slip, weight transfer, steering assistance and gears. Cosmetic damage deforms parts of the body and draws cracks. Traffic uses lane-following and timed crossings. It can overlap at busy junctions. The city is a fictional grid inspired by Jaipur. Roadside establishments are scenery.
 
-The cockpit uses a dashboard overlay. Reflections use an environment map on hardware paths. Software WebGL reduces reflection quality. Weather transitions, sky and fog are approximations. The road streams in chunks on the main thread and a fast drive may reveal distant geometry loading. The game runs entirely in the browser without an account or multiplayer server. Multiplayer, motorcycles, full mechanical damage, fully modeled interiors and native-quality ray-traced rendering are outside this build.
+The cockpit uses a dashboard overlay. Automotive reflections use an environment map. Coastal water adds a reduced-resolution mirrored camera. Weather and sky simulation are approximate. The road streams in chunks on the main thread and a fast drive may reveal distant geometry loading. The game runs entirely in the browser without an account or multiplayer server. Multiplayer, motorcycles, full mechanical damage, fully modeled interiors and native-quality ray-traced rendering are outside this build.
+
+## Rendering
+
+| Technique | Implementation |
+| --- | --- |
+| Procedural noise | Seeded smooth curves, ridges and mist density |
+| Normal mapping | Tangent-space surface detail on asphalt, rocks, grass and sandstone |
+| Roughness maps | Green channel of packed maps with wet-weather adjustment |
+| Ambient occlusion | Red channel of packed maps and local contact shading |
+| Soft directional shadows | Filtered sun shadows when daylight and quality allow |
+| Subsurface scattering approximation | View-dependent backlighting on thin foliage |
+| Planar reflection | Mirrored camera with a rippled ocean grid |
+| Water caustics approximation | Animated cellular light field on a shallow submerged shelf |
+| Fresnel rim light | Angle-dependent specular response on clearcoat paint |
+| Volumetric fog | Depth-tested slices of moving 3D mist plus distance haze |
+| ACES filmic tone mapping | Three.js ACES output with a settings toggle |
+
+Low graphics reduces mist sampling and reflection refresh rate and disables directional shadows. Motion, fog and reflections can be adjusted in Settings and Conditions. The water and leaf effects approximate optical phenomena without simulating individual light paths.
 
 ## GitHub Pages
 

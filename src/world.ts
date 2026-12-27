@@ -1,3 +1,6 @@
+import { gate, market, garlands, trafficAuto } from "./heritage";
+import { groveKit } from "./groves";
+import { pbr } from "./assets";
 import {
   T,
   V,
@@ -14,10 +17,14 @@ import {
   leafGeo,
   rodGeo,
 } from "./mesh";
-import { Road, random, rand, nearest, biome, clamp, mix } from "./drive.ts";
+import { Road, random, noise, nearest, biome, clamp, mix } from "./drive.ts";
 type P = [number, number, number];
 // @world/batch — static geometry shares vertex colours within each stream section
 class Batch {
+  rocky: Batch;
+  stone: Batch;
+  plants: number[][] = [];
+  soil: Batch;
   pos: number[] = [];
   colors: number[] = [];
   norm: number[] = [];
@@ -74,6 +81,17 @@ class Batch {
       color: this.colors,
     }))
       g.setAttribute(key, new T.Float32BufferAttribute(data, 3));
+    if (m.map) {
+      const uv = [];
+      for (let i = 0; i < this.pos.length; i += 3) {
+        const [x, y, z] = [this.pos[i], this.pos[i + 1], this.pos[i + 2]];
+        const h = Math.abs(this.norm[i + 1]) > 0.72,
+          ax = Math.abs(this.norm[i]) > Math.abs(this.norm[i + 2]);
+        const unit = m.userData.unit || 8;
+        uv.push((!h && ax ? z : x) / unit, (h ? z : y) / unit);
+      }
+      g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+    }
     g.computeBoundingSphere();
     let mesh = place(group, g, m);
     mesh.castShadow = shadow;
@@ -81,6 +99,7 @@ class Batch {
     return mesh;
   }
 }
+const rockShape = new T.DodecahedronGeometry(1, 1);
 const cone = new T.ConeGeometry(1, 1, 8),
   dome = new T.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
 function palm(b: Batch, x, y, z, r, scale = 1) {
@@ -128,22 +147,8 @@ function palm(b: Batch, x, y, z, r, scale = 1) {
   }
 }
 function tree(b: Batch, x, y, z, r, snow = false) {
-  let h = 4 + r() * 9;
-  b.box(x, y + h * 0.4, z, 0.36, h * 0.84, 0.36, 0x4b3422);
-  for (let i = 0; i < 3; i++)
-    b.geo(
-      snow ? cone : leafGeo,
-      x + (snow ? 0 : r() * 2 - 1),
-      y + h * (0.48 + i * 0.16),
-      z,
-      h * (0.29 - i * 0.039),
-      h * (snow ? 0.6 : 0.33),
-      h * 0.24,
-      snow
-        ? [0x36545b, 0x65828a, 0xe6f6ff][i]
-        : [0x274437, 0x507132, 0x678237][i],
-      r() * 5,
-    );
+  const h = 6 + r() * 9;
+  b.plants.push([x, y - 0.14, z, h, snow ? 2 : 0]);
 }
 function pavilion(b: Batch, x, y, z, w, ochre = 0xbf6039) {
   b.box(x, y + 0.33, z, w * 1.2, 0.7, w * 1.2, 0xd9975c);
@@ -175,7 +180,7 @@ function pavilion(b: Batch, x, y, z, w, ochre = 0xbf6039) {
   b.geo(cone, x, y + w * 1.47, z, 0.18, w * 0.31, 0.18, 0xf6be42);
 }
 function palace(b: Batch, x, z) {
-  b.box(x, 4.8, z, 32, 9.6, 22, 0xb55b36);
+  b.stone.box(x, 4.8, z, 32, 9.6, 22, 0xffddc9);
   for (let j = -3; j <= 3; j++) {
     let X = x + j * 4.35;
     for (let side of [-1, 1]) {
@@ -223,7 +228,38 @@ function tea(group, b: Batch, x, y, z, which = 0) {
 function cityCell(group, b: Batch, lit: Batch, i, j) {
   let r = random(87 * i + j * 145),
     k = Math.abs(i * 7 + j * 3);
-  b.box(56, 0.087, -56, 92, 0.18, 92, 0xb3a29a);
+  b.stone.box(56, 0.087, -56, 92, 0.18, 92, 0xe4d1cc);
+  const center = (i === 0 || i === -1) && Math.abs(j + 0.5) < 2;
+  if (center) {
+    const side = i === 0 ? 1 : -1;
+    for (let n = 0; n < 6; n++)
+      market(
+        group,
+        b,
+        lit,
+        side,
+        -21 - 14 * n,
+        (n + (side < 0 ? 2 : 0) + 6 + j) % 6,
+      );
+    if (i === 0 && (j === 0 || j === -1)) {
+      gate(group, b, lit, 0, 0, -55, pavilion);
+      for (let s of [-26, -37, -77, -89]) garlands(b, lit, s);
+      for (let d of [-1, 1]) {
+        const tuk = new T.Group();
+        trafficAuto(tuk);
+        tuk.position.set(d * 10.97, 0.18, d < 0 ? -21 : -33);
+        tuk.rotation.y = d < 0 ? -0.1 : Math.PI;
+        group.add(tuk);
+      }
+    }
+  }
+  for (let d = 10; d < 102; d += 2) {
+    const k = d % 4 === 0 ? 0xf3cf92 : 0x393435;
+    b.box(10.18, 0.19, -d - 1, 0.34, 0.235, 2, k);
+    b.box(101.82, 0.19, -d - 1, 0.34, 0.235, 2, k);
+    b.box(d + 1, 0.19, -10.18, 2, 0.235, 0.34, k);
+    b.box(d + 1, 0.19, -101.82, 2, 0.235, 0.34, k);
+  }
   for (let a = 0; a < 2; a++)
     for (let v = 0; v < 2; v++) {
       let x = 34 + a * 44,
@@ -262,10 +298,12 @@ function cityCell(group, b: Batch, lit: Batch, i, j) {
       }
     }
   for (let d = 18; d < 104; d += 17) {
-    if (r() > 0.5) palm(b, 12, 0, -d, r, 0.8);
-    else tree(b, 12, 0, -d, r);
-    tree(b, 100, 0, -d, r);
-    tree(b, d, 0, -12, r);
+    if (!(center && i === 0)) {
+      if (r() > 0.5) palm(b, 12, 0, -d, r, 0.8);
+      else tree(b, 12, 0, -d, r);
+    }
+    if (!(center && i === -1)) tree(b, 100, 0, -d, r);
+    if (!center || (d > 22 && d < 89)) tree(b, d, 0.16, -12, r);
   }
   for (let k of [18, 55, 92])
     for (let side of [-1, 1]) {
@@ -302,55 +340,20 @@ function cityCell(group, b: Batch, lit: Batch, i, j) {
     }
   }
 }
-function asphalt() {
-  let t = tex(
-    canvas(512, 512, (c) => {
-      const r = random(554),
-        pixels = c.createImageData(512, 512);
-      for (let y = 0; y < 512; y++)
-        for (let x = 0; x < 512; x++) {
-          let v =
-            54 +
-            r() * 40 +
-            (r() > 0.97 ? 48 : 0) +
-            6 * Math.sin(y * 0.06) * Math.sin(x * 0.064);
-          const i = (y * 512 + x) * 4;
-          pixels.data[i] = v;
-          pixels.data[i + 1] = v + 2;
-          pixels.data[i + 2] = v + 7;
-          pixels.data[i + 3] = 255;
-        }
-      c.putImageData(pixels, 0, 0);
-      for (let i = 0; i < 420; i++) {
-        c.fillStyle = "rgba(20,17,25," + r() * 0.14 + ")";
-        c.fillRect(r() * 512, r() * 512, 1 + r() * 6, r() * 63);
-      }
-      for (let j = 0; j < 15; j++) {
-        let x = r() * 512,
-          y = r() * 512;
-        c.beginPath();
-        c.moveTo(x, y);
-        for (let i = 0; i < 18; i++) {
-          x += r() * 6 - 3;
-          y += r() * 7;
-          c.lineTo(x, y);
-        }
-        c.strokeStyle = "#11101462";
-        c.lineWidth = r() * 2;
-        c.stroke();
-      }
-    }),
-  );
-  return new T.MeshStandardMaterial({
-    map: t,
-    roughness: 0.86,
-    metalness: 0.03,
-    side: T.DoubleSide,
-  });
-}
 export function world(scene: T.Scene) {
-  let asphaltMat = asphalt(),
-    plain = new T.MeshLambertMaterial({
+  const asphaltMat = pbr("asphalt_02", 0.58),
+    stone = pbr("red_sandstone_wall", 0.88, true),
+    winter = pbr("snow_02", 1.26, true),
+    dunes = pbr("sand_01", 1.1, true),
+    soil = pbr("aerial_grass_rock", 0.55, true),
+    rock = pbr("rock_face", 1.15, true),
+    groves = groveKit();
+  stone.userData.unit = 4;
+  rock.userData.unit = 12;
+  winter.userData.unit = 8;
+  dunes.userData.unit = 12;
+  soil.userData.unit = 16;
+  const plain = new T.MeshLambertMaterial({
       vertexColors: true,
       side: T.DoubleSide,
     }),
@@ -373,6 +376,9 @@ export function world(scene: T.Scene) {
     new T.PlaneGeometry(1350, 1500),
     new T.MeshStandardMaterial({
       map: oceanTex,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
       metalness: 0.38,
       roughness: 0.27,
     }),
@@ -388,6 +394,9 @@ export function world(scene: T.Scene) {
       b = new Batch(),
       lit = new Batch(),
       ground = new Batch();
+    b.stone = new Batch();
+    b.soil = new Batch();
+    b.rocky = new Batch();
     const r = random(99 + road.seed * 456 + i * 4789 + j * 5412),
       s0 = j * 80;
     if (road.city) {
@@ -427,13 +436,54 @@ export function world(scene: T.Scene) {
         light.position[n % 2 === 0 ? "z" : "x"] +=
           Math.sign(n % 2 === 0 ? z : x) * 0.27;
       }
+      if (i === 0 && (j === 3 || j === -4)) {
+        const direction = j === 3 ? 1 : -1;
+        const extension = place(
+          group,
+          new T.PlaneGeometry(20, 118),
+          asphaltMat,
+          0,
+          -0.025,
+          -direction * 405 + j * 112,
+        );
+        extension.rotation.x = -Math.PI / 2;
+        const uv = extension.geometry.attributes.uv;
+        for (let k = 0; k < 4; k++)
+          uv.setXY(k, uv.getX(k) * 2.5, uv.getY(k) * 14.75);
+        for (const side of [-1, 1]) {
+          b.stone.box(
+            side * 13,
+            3.8,
+            -direction * 346 + j * 112,
+            6,
+            7.6,
+            5,
+            0xffddc1,
+          );
+          pavilion(b, side * 13, 7.6, -direction * 346 + j * 112, 4.85);
+        }
+        for (let h of [7.5, 8.6, 9.25])
+          b.box(0, h, -direction * 346 + j * 112, 27, 0.19, 5.9, 0xffdda8);
+        b.box(0, 8.26, -direction * 346 + j * 112, 26, 1.57, 5, 0xb85a33);
+        const tunnel = decal(
+          group,
+          direction === 1 ? "राजमार्ग   HIGHWAY   ↑" : "ग्रैंड टूर   GRAND TOUR   ↑",
+          10,
+          1.56,
+          0,
+          8.3,
+          -direction * 343.45 + j * 112,
+          "#1b5b4c",
+        );
+        if (direction < 0) tunnel.rotation.y = Math.PI;
+      }
       if (i === 0 && (j === 2 || j === -3)) {
         for (let sign of [-1, 1])
           b.box(sign * 9.67, 3.7, -51, 0.23, 7.4, 0.3, 0x4d4644);
         b.box(0, 7.2, -51, 19.5, 0.43, 0.26, 0x453936);
         let m = decal(
           group,
-          "HIGHWAY  ↑",
+          j === 2 ? "HIGHWAY  ↑" : "GRAND TOUR  ↑",
           8.4,
           1.92,
           0,
@@ -449,9 +499,17 @@ export function world(scene: T.Scene) {
           b.box(side * 346 - i * 112, 1, -46, 1, 2, 112, 0x735347);
       for (let side of [-1, 1])
         if ((side < 0 && j === -3) || (side > 0 && j === 3))
-          b.box(46, 1, -side * 346 + j * 112, 112, 2, 1, 0x735347);
+          b.box(
+            i === 0 ? 56 : 46,
+            1,
+            -side * 346 + j * 112,
+            i === 0 ? 92 : 112,
+            2,
+            1,
+            0x735347,
+          );
     } else {
-      const B = biome(s0, road.id),
+      const B = biome(s0, road.id, road.seed),
         coast = B === 0,
         snow = B === 5,
         sand = B === 4;
@@ -490,20 +548,23 @@ export function world(scene: T.Scene) {
             if (d % 8 === 0) stripe(sign * 4.45, 0.139, 0.014, 0xede9d9, 3.55);
             stripe(sign * 0.118, 0.074, 0.015, 0xffc559);
           }
-          const l = sign * 9.93,
-            ang = Math.atan2(4, x2 - x);
+          const l = sign * 9.93;
           if (!garage || sign === -1) {
             b.box(x + l, y + 0.422, z, 0.118, 0.84, 0.133, 0x4c4a45);
-            b.box(
-              (x + x2) / 2 + l,
-              (y + y2) / 2 + 0.527,
-              z - 2,
-              0.108,
-              0.222,
-              4.15,
-              0x919293,
-              ang - Math.PI / 2,
-            );
+            // Sweep the metal rail along the exact road edge, including grades.
+            for (let [a, h, c] of [
+              [0.41, 0.47, 0x999d9c],
+              [0.47, 0.59, 0x6d7374],
+              [0.59, 0.65, 0xb5b7b6],
+            ]) {
+              b.quad(
+                [x + l, y + a, z],
+                [x2 + l, y2 + a, z - 4],
+                [x2 + l, y2 + h, z - 4],
+                [x + l, y + h, z],
+                c,
+              );
+            }
             b.box(x + l, y + 0.702, z, 0.114, 0.115, 0.158, 0x252334);
             lit.box(
               x + l - sign * 0.065,
@@ -516,93 +577,192 @@ export function world(scene: T.Scene) {
             );
           }
           const land = coast && sign < 0;
-          let col = land
-            ? 0xaf7950
-            : sand
-              ? 0xc59156
-              : snow
-                ? 0xc7d6dd
-                : B === 2
-                  ? 0x586438
-                  : 0x9b8c4e;
-          const terrain = (ss: number, o: number): P => {
-            let t = biome(ss, road.id),
-              beach = t === 0 && sign === -1,
-              amp = [0.14, 0.9, 0.41, 0.3, 0.32, 0.88][t] || 0.23;
-            let h =
-              o < 16
+          // Blend upland profiles with the beach across three stream chunks.
+          const terrain = (ss: number, offset: number): P => {
+            const zone = (ss + 240) / 1200,
+              frac = clamp(0.5 + 5 * (zone - Math.round(zone))),
+              ease = frac * frac * (3 - 2 * frac);
+            const ridge =
+              0.12 +
+              0.48 * noise(ss / 174 + (sign * offset) / 146, road.seed) +
+              0.42 * noise(ss / 64 + offset / 118, road.seed + sign * 15) +
+              0.16 * Math.cos(ss / 103 + offset / 34);
+            function elevation(id: number) {
+              const v = offset - 16;
+              if (id === 0 && sign === -1) return -Math.min(28, v * 0.88);
+              if (id === 4)
+                return (
+                  v * 0.08 +
+                  Math.min(10, v * 0.6) *
+                    (0.55 + 0.45 * Math.sin(ss / 31 + offset * 0.156))
+                );
+              if (id === 1 && sign > 0 && offset < 86) {
+                const row = Math.floor(v / 6);
+                return (
+                  (row * 6 + Math.min(0.7, v - row * 6)) *
+                  (0.25 + 0.4 * noise(ss / 226, road.seed))
+                );
+              }
+              return v * [0.29, 0.93, 0.49, 0, 0.23, 1.31][id] * ridge;
+            }
+            const h =
+              offset <= 16
                 ? 0
-                : beach
-                  ? -Math.min(28, (o - 16) * 0.88)
-                  : Math.max(
-                      0,
-                      (o - 16) *
-                        amp *
-                        (0.5 +
-                          0.27 * Math.cos(ss / 48 + o / 58) +
-                          0.36 * Math.sin(ss / 123 + sign) +
-                          0.37 * rand(Math.floor(ss / 20) + o)),
-                    );
-            return [X(ss) + o * sign, Y(ss) + h - 0.095, s0 - ss];
+                : mix(
+                    elevation(biome(ss - 120, road.id, road.seed)),
+                    elevation(biome(ss + 120, road.id, road.seed)),
+                    ease,
+                  );
+            return [X(ss) + offset * sign, Y(ss) + h - 0.095, s0 - ss];
           };
-          for (let [l1, l2] of [
-            [9.8, 16],
-            [16, 39],
-            [39, 85],
-            [85, 180],
-            [180, 380],
-          ]) {
-            ground.quad(
+          const sections = [
+            9.8, 16, 22, 28, 34, 40, 46, 52, 58, 64, 70, 76, 82, 100, 125, 160,
+            205, 280, 380,
+          ];
+          if (B === 1 && sign > 0)
+            for (let i = 12; i >= 2; i--)
+              sections.splice(i, 0, sections[i] - 1);
+          for (let n = 1; n < sections.length; n++) {
+            const l1 = sections[n - 1],
+              l2 = sections[n];
+            const teaRows = B === 1 && sign > 0 && l1 >= 16 && l2 <= 82;
+            let tint = teaRows
+              ? l2 - l1 === 1
+                ? 0x537436
+                : 0xbcef59
+              : snow
+                ? 0xf7fbff
+                : sand || land
+                  ? 0xffc58a
+                  : B === 2
+                    ? 0x77ae55
+                    : 0xa5be71;
+            b.soil.quad(
               terrain(s, l1),
               terrain(s + 4, l1),
               terrain(s + 4, l2),
               terrain(s, l2),
-              l1 > 16 && !land && !sand && !snow ? 0x4c6147 : col,
+              tint,
             );
           }
-          if (d % 8 === 0 && !land && !sand) {
-            let size = 1 + r() * (B === 1 ? 16 : 6);
-            b.geo(
-              leafGeo,
+          if (d % 8 === 0 && !land && !sand && !(B === 1 && sign > 0)) {
+            let size = 1 + r() * (B === 1 ? 9 : 5);
+            b.rocky.geo(
+              rockShape,
               x + sign * (20 + r() * 8),
               y,
               z,
               size * 1.11,
               size,
               size * 1.24,
-              snow ? 0xb7cbd9 : 0x705b49,
+              snow ? 0xb7cbd9 : 0xd6bda0,
               r() * 7,
             );
           }
           if (coast) {
+            if (sign === -1 && d % 20 === 0) {
+              b.rocky.geo(
+                rockShape,
+                x - 29 - r() * 13,
+                -9,
+                z,
+                3 + r() * 5,
+                2 + r() * 4,
+                2 + r() * 6,
+                0x998d81,
+                r() * 5,
+              );
+            }
             if (d % 16 === 0 && (!garage || d !== 16 || j !== -1))
               palm(b, x + sign * (12 + r() * 2), y - 0.4, z, r, 0.96);
           } else if (!sand && (B === 2 || d % 12 === 0))
             tree(b, x + sign * (12 + r() * 5), y - 0.2, z, r, snow);
+          if (snow && d % 8 === 0) {
+            for (let n of [19, 30, 46]) {
+              const [tx, ty, tz] = terrain(s, n + r() * 4);
+              tree(b, tx, ty - 0.27, tz, r, true);
+            }
+          }
+          if (sand && d % 8 === 0 && r() > 0.46) {
+            const [tx, ty, tz] = terrain(s, 12 + r() * 14);
+            b.plants.push([tx, ty - 0.1, tz, 0.54 + r() * 0.65, 1]);
+          }
           if (!sand && !land && B === 2)
             for (let k = 0; k < 2; k++)
               tree(b, x + sign * (18 + r() * 22), y, z, r);
-          if (!sand)
-            for (let k = 0; k < 4; k++) {
-              let h = 0.2 + r() * 0.66;
-              b.geo(
-                leafGeo,
-                x + sign * (10.44 + r() * 3),
-                y,
-                z - r() * 4,
-                h,
-                h,
-                h * 1.44,
-                snow ? 0xc4d4d7 : 0x515f31,
-              );
-            }
+          if (!sand && !snow) {
+            b.plants.push([
+              x + sign * (11.55 + r() * 2),
+              y - 0.28,
+              z,
+              1.1 + r() * 0.83,
+              1,
+            ]);
+            if (((B === 1 && sign < 0) || B === 2) && d % 8 === 0)
+              tree(b, x + sign * (18 + r() * 12), y, z, r);
+          }
+          if (!garage && d % 20 === 0) {
+            const c = x + sign * 10.47;
+            b.box(c, y + 0.63, z, 0.22, 1.26, 0.24, 0xe8ddcd);
+            b.box(c, y + 0.94, z, 0.23, 0.31, 0.25, 0x352d28);
+            lit.box(c, y + 0.98, z + 0.14, 0.15, 0.094, 0.03, 0xffc349);
+          }
+          if (!garage && B === 4 && d % 12 === 0)
+            b.rocky.geo(
+              rockShape,
+              x + sign * (27 + r() * 22),
+              y,
+              z,
+              5,
+              4 + r() * 5,
+              6,
+              0xe2a563,
+              r() * 5,
+            );
         }
       }
+      // Sagging roadside power lines on the plains.
+      if (!garage && (coast || sand))
+        for (let d = 0; d < 80; d += 40) {
+          const start = s0 + d,
+            px = X(start) + 15,
+            py = Y(start);
+          b.box(px, py + 4.9, -d, 0.21, 10, 0.21, 0x756b60);
+          b.box(px, py + 9.4, -d, 3.4, 0.17, 0.16, 0x565150);
+          for (const l of [-1.45, 0, 1.45]) {
+            b.box(px + l, py + 9.58, -d, 0.13, 0.38, 0.14, 0x333236);
+            const cable = (a, h): P => [
+              mix(px, X(start + 40) + 15, a / 40) + l,
+              mix(py, Y(start + 40), a / 40) +
+                9.76 -
+                1.41 * Math.sin((a * Math.PI) / 40) +
+                h,
+              -d - a,
+            ];
+            for (let a = 0; a < 40; a += 4)
+              b.quad(
+                cable(a, 0),
+                cable(a + 4, 0),
+                cable(a + 4, 0.048),
+                cable(a, 0.048),
+                0x272831,
+              );
+          }
+        }
       const t = place(group, shape(coords, indices, uv), asphaltMat);
       t.receiveShadow = true;
+      if (!garage && j % 8 === 4) {
+        pavilion(
+          b,
+          X(s0 + 44) + (j % 16 === 4 ? 1 : -1) * 17,
+          Y(s0 + 44),
+          -44,
+          6,
+        );
+      }
       if (!garage && j % 5 === 2)
         tea(group, b, X(s0 + 41) + 18, Y(s0 + 41), -41, Math.abs(j) % 2);
-      if (!garage && j % 7 === 1) {
+      if (!garage && Math.abs(j) % 7 === 1) {
         const x = X(s0 + 36),
           y = Y(s0 + 36);
         for (let sign of [-1, 1])
@@ -610,7 +770,14 @@ export function world(scene: T.Scene) {
         b.box(x, y + 7.42, -36, 20.6, 0.32, 0.36, 0x5c5753);
         decal(
           group,
-          ["PANJIM  ↑", "GHATS  ↑", "VANAM  ↑", "", "THAR  ↑", "PASS  ↑"][B],
+          [
+            ["पणजी   Panaji", "रत्नागिरी   Ratnagiri", "गोवा   Goa"],
+            ["मुन्नार   Munnar", "वायनाड   Wayanad", "कुर्ग   Coorg"],
+            ["वन मार्ग   Forest", "कान्हा   Kanha", "सतपुड़ा   Satpura"],
+            [],
+            ["थार   Thar", "जैसलमेर   Jaisalmer", "बीकानेर   Bikaner"],
+            ["मनाली   Manali", "लेह   Leh", "स्पीति   Spiti"],
+          ][B][Math.floor(Math.abs(j) / 7) % 3] + "   ↑",
           7,
           1.88,
           x - 3.8,
@@ -631,6 +798,15 @@ export function world(scene: T.Scene) {
           }
         }
     }
+    groves.plant(group, b.plants);
+    b.stone.build(group, stone);
+    b.rocky.build(group, rock);
+    const surface = biome(s0, road.id, road.seed);
+    b.soil.build(
+      group,
+      surface === 5 ? winter : surface === 4 ? dunes : soil,
+      false,
+    );
     ground.build(group, plain, false);
     b.build(group, plain);
     lit.build(group, glow, false);
@@ -655,10 +831,25 @@ export function world(scene: T.Scene) {
       g.position.z = os - j * (city ? 112 : 80);
     }
     if (city) {
-      let n = low ? 1 : 2;
-      for (let i = Math.floor(x / 112) - n; i <= Math.floor(x / 112) + n; i++)
-        for (let j = Math.floor(s / 112) - n; j <= Math.floor(s / 112) + n; j++)
+      let n = garage || low ? 1 : 2;
+      for (
+        let i = Math.floor((x + 10) / 112) - n;
+        i <= Math.floor((x + 10) / 112) + n;
+        i++
+      )
+        for (
+          let j = Math.floor((s + 10) / 112) - n;
+          j <= Math.floor((s + 10) / 112) + n;
+          j++
+        )
           if (i >= -4 && i <= 3 && j >= -4 && j <= 3) want(i, j);
+      // Keep the north and south sight lines open beyond the gateway.
+      if (Math.abs(x) < 15) {
+        const center = Math.floor((s + 10) / 112);
+        for (const i of [-1, 0])
+          for (const j of [center - n - 1, center + n + 1])
+            if (j >= -4 && j <= 3) want(i, j);
+      }
     } else {
       let n = garage ? 1 : low ? 3 : 6;
       for (let j = Math.floor(s / 80) - n; j <= Math.floor(s / 80) + n; j++)
@@ -669,16 +860,19 @@ export function world(scene: T.Scene) {
         clean(g);
         chunks.delete(k);
       }
-    water.visible = !city;
+
+    water.visible =
+      !city &&
+      [s - 540, s, s + 540].some((q) => biome(q, road.id, road.seed) === 0);
     water.position.set(-300 - ox, -9, os - s);
-    oceanTex.offset.x = performance.now() * 0.000006;
+    oceanTex.offset.set(t * 0.006, (s * 24) / 1500);
     let wet = Math.max(
       o.wetness * 0.01,
       ["Rain", "Storm"].includes(o.weather) ? o.weatherIntensity / 100 : 0,
     );
     asphaltMat.roughness = mix(0.885, 0.18, wet);
     asphaltMat.metalness = mix(0.03, 0.3, wet);
-    asphaltMat.color.set(0xe6e0da).multiplyScalar(1 - 0.58 * wet);
+    asphaltMat.color.set(0xe1dfe2).multiplyScalar(1 - 0.58 * wet);
   }
-  return { stream, reset, chunks };
+  return { stream, reset, chunks, water, light: groves.light };
 }

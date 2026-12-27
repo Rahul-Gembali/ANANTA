@@ -1,4 +1,4 @@
-import { clamp, nearest, rand } from "./drive.ts";
+import { clamp, nearest, rand, biome, routes } from "./drive.ts";
 import { $, format } from "./ui";
 export function instruments() {
   const el = $("#fx") as HTMLCanvasElement,
@@ -30,6 +30,9 @@ export function instruments() {
     const rain = ["Rain", "Storm"].includes(weather),
       snow = weather === "Snow";
     if (!garage && o.display) {
+      const label =
+        road.id === 6 ? routes[biome(p.s, 6, road.seed)] : routes[road.id];
+      if ($("#way").textContent !== label) $("#way").textContent = label;
       $("#kmh").textContent = String(Math.round(Math.abs(p.v) * 3.6)).padStart(
         3,
         "0",
@@ -48,7 +51,15 @@ export function instruments() {
         weather +
         (lights ? "  ·  LIGHTS" : "") +
         (signal > 0 ? "  ▶" : "") +
-        (road.city ? "" : "  ·  HWY");
+        (road.city
+          ? Math.abs(p.x) < 9 && o.cityExit && Math.abs(p.s) > 192
+            ? p.s > 0
+              ? "  ·  HIGHWAY ↑"
+              : "  ·  GRAND TOUR ↓"
+            : ""
+          : road.id === 6
+            ? "  ·  GRAND TOUR"
+            : "  ·  HWY");
       map.clearRect(0, 0, 300, 300);
       map.save();
       map.translate(150, 165);

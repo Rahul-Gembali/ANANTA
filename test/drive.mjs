@@ -91,3 +91,25 @@ test("a highway exit only opens on the central boulevard", () => {
     assert.equal(p.s >= 345, expected);
   }
 });
+test("Grand Tour recreates each set of environments across positive and negative distances", () => {
+  const sequence = (seed) =>
+    Array.from({ length: 100 }, (_, n) => biome((n - 50) * 1200, 6, seed));
+  const a = sequence(23);
+  assert.deepEqual(sequence(23), a);
+  assert.notDeepEqual(sequence(28), a);
+  for (let k = 0; k < a.length; k += 5)
+    assert.equal(new Set(a.slice(k, k + 5)).size, 5);
+  for (let k = 1; k < a.length; k++) assert.notEqual(a[k - 1], a[k]);
+  assert.equal(biome(959.99, 6), 0);
+  assert.equal(biome(960, 6), 1);
+});
+test("Grand Tour stays clear of the sea across widely separated seeds", () => {
+  for (const seed of [1, 23, 278, 999]) {
+    const road = new Road(6, seed);
+    for (let s = -500000; s < 500000; s += 83) {
+      assert.ok(road.y(s) > -8);
+      assert.ok(Math.abs(road.yaw(s + 1) - road.yaw(s)) < 0.013);
+      assert.ok(Math.abs(road.pitch(s)) < 0.09);
+    }
+  }
+});

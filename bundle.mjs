@@ -16,8 +16,10 @@ if (doc.includes('src="./assets') || doc.includes('href="./assets'))
   throw Error("Unexpected external dependency");
 for (let pkg of [
   "three",
+  "fflate",
   "@fontsource/barlow-condensed",
   "@fontsource/space-grotesk",
+  "@fontsource/noto-sans-devanagari",
 ])
   doc +=
     "\n<!-- " +
@@ -27,6 +29,10 @@ for (let pkg of [
       .readFileSync("node_modules/" + pkg + "/LICENSE", "utf8")
       .replaceAll("--", "—") +
     " -->";
+doc +=
+  "\n<!-- " +
+  fs.readFileSync("ASSETS.md", "utf8").replaceAll("--", "—") +
+  " -->";
 fs.writeFileSync("dist/ananta-arcade.html", doc);
 fs.mkdirSync("docs", { recursive: true });
 fs.writeFileSync("docs/index.html", doc);

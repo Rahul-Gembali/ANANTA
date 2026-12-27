@@ -1,9 +1,9 @@
 export default {
   base: "./",
   build: {
-    assetsInlineLimit: 200000,
+    assetsInlineLimit: 2000000,
     modulePreload: false,
     rollupOptions: { output: { codeSplitting: false } },
-    chunkSizeWarningLimit: 2500,
+    chunkSizeWarningLimit: 5000,
   },
 };

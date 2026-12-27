@@ -1,4 +1,7 @@
 import "./style.css";
+import { atmosphereVolume } from "./volume";
+import { ocean } from "./ocean";
+import { loadAssets } from "./assets";
 import { effects } from "./effects";
 import { pollPad } from "./input";
 import { WebGLRenderer } from "three";
@@ -50,6 +53,7 @@ const ui = interfaceFor(o),
   audio = sound(),
   drawHud = instruments();
 async function run() {
+  await loadAssets();
   let renderer: T.WebGPURenderer | WebGLRenderer;
   let api = "WebGL 2";
   try {
@@ -94,6 +98,8 @@ async function run() {
     atm = sky(scene, software),
     fleet = traffic(scene),
     fx = effects(scene);
+  const drawVolume = atmosphereVolume(scene),
+    drawOcean = ocean(scene, renderer, land.water, atm);
   let player = vehicle(o.car, o.paint[o.car]);
   scene.add(player.root);
   let road = new Road(0),
@@ -183,7 +189,7 @@ async function run() {
     const old = p;
     play = value;
     if (play && o.route !== 3) exitRoute = o.route;
-    road = new Road(play ? o.route : 0, o.seed);
+    road = new Road(play ? o.route : o.route === 3 ? 3 : 0, o.seed);
     p = initial(road);
     if (keep) {
       p.damage = old.damage;
@@ -195,7 +201,7 @@ async function run() {
     clear();
     view = 0;
     camYaw = p.yaw;
-    carAngle = 0;
+    carAngle = !play && road.city ? 0.78 : 0;
     lookReset();
     lightOverride = null;
     signal = 0;
@@ -259,7 +265,7 @@ async function run() {
     }
     if (a.startsWith("setroute")) {
       o.route = Number(a.slice(-1));
-      if (play) setMode(true, true);
+      setMode(play, true);
     }
     if (a === "city") {
       o.route = 3;
@@ -500,6 +506,11 @@ async function run() {
           o.shadows,
           o.fog,
           o.bloom,
+          o.aces,
+          o.transmission,
+          o.planar,
+          o.volumetric,
+          o.caustics,
           o.quality,
         ].join(",")
     ) {
@@ -551,8 +562,12 @@ async function run() {
           Math.abs(p.x) < 8.88
         ) {
           const speed = Math.abs(p.v);
-          o.route = exitRoute;
+          o.route = p.s < 0 ? 6 : exitRoute;
+          const keys = [...held],
+            touch = [...touchKeys];
           setMode(true, true);
+          keys.forEach((k) => held.add(k));
+          touch.forEach(([id, key]) => touchKeys.set(id, key));
           p.v = Math.min(26, speed);
           notify("City exit · " + routes[o.route]);
           persist();
@@ -569,6 +584,8 @@ async function run() {
     land.stream(road, p.x, p.s, ox, os, !play, low, mode, t);
     if (active) fleet.update(p, road, mode, dt, ox, os, t);
     atm.draw(mode, !play);
+    renderer.toneMapping = o.aces ? T.ACESFilmicToneMapping : T.NoToneMapping;
+    renderer.toneMappingExposure = 1.08;
     const pos = V(play ? p.x - ox : 0, play ? road.y(p.s) : 0, os - p.s);
     player.root.position.copy(pos);
     player.root.rotation.order = "YXZ";
@@ -594,6 +611,7 @@ async function run() {
         ? (6.94 / (width / height)) * zoom
         : Math.max(7.97, 13.68 / (width / height)) * zoom;
       cam.position.set(0.71 * dist, 1.21 + dist * 0.073, -0.704 * dist);
+      if (road.city) cam.position.set(0.036 * dist, 1.09 + dist * 0.038, -dist);
       cam.lookAt(0, 0.758, 0);
       cam.setViewOffset(
         width,
@@ -701,9 +719,17 @@ async function run() {
       o.shadows,
       o.fog,
       o.bloom,
+      o.aces,
+      o.transmission,
+      o.planar,
+      o.volumetric,
+      o.caustics,
       o.quality,
     ].join(",");
     if (first || active || lastFrame !== sig) {
+      land.light(cam, atm, mode);
+      drawVolume(cam, atm, ox, os, t, mode, low);
+      drawOcean(cam, pos, road, p.s, ox, os, t, mode, low, !play);
       renderer.render(scene, cam);
       lastFrame = sig;
     }
