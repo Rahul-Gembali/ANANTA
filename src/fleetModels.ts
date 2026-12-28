@@ -136,7 +136,11 @@ function lens(body: T.Mesh, k: number, front: boolean, sport = false) {
         );
       }
       const a = points.length / 3 - 2;
-      if (i > 0) indices.push(a - 2, a - 1, a, a, a - 1, a + 1);
+      // The mirrored strip must also reverse its winding to face outward.
+      if (i > 0) {
+        if (side === sign) indices.push(a - 2, a, a - 1, a, a + 1, a - 1);
+        else indices.push(a - 2, a - 1, a, a, a - 1, a + 1);
+      }
     }
   }
   const geometry = new T.BufferGeometry();

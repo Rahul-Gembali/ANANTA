@@ -8,6 +8,7 @@ export function sound() {
     wind: GainNode,
     horn: GainNode,
     tyre: GainNode,
+    squeal: BiquadFilterNode,
     voices: OscillatorNode[] = [],
     noise: AudioBuffer,
     last = 0;
@@ -55,8 +56,7 @@ export function sound() {
     white.buffer = noise;
     white.loop = true;
     white.start();
-    function filtered(f, q) {
-      let n = c.createBiquadFilter();
+    function filtered(f, q, n = c.createBiquadFilter()) {
       n.type = "bandpass";
       n.frequency.value = f;
       n.Q.value = q;
@@ -66,7 +66,8 @@ export function sound() {
       return g;
     }
     wind = filtered(920, 0.6);
-    tyre = filtered(1770, 9);
+    squeal = c.createBiquadFilter();
+    tyre = filtered(1770, 9, squeal);
   }
   function play(p, o, gas, inside, honk, active) {
     if (!c) return;
@@ -89,7 +90,22 @@ export function sound() {
             ? (0.13 * o.weatherIntensity) / 80
             : 0)),
     );
-    set(tyre.gain, (p.slip * p.slip * 0.37 * o.volumeTyre) / 75);
+    const rain = o.weather === "Rain" || o.weather === "Storm";
+    set(
+      squeal.frequency,
+      1770 +
+        p.drift *
+          (Math.min(550, Math.abs(p.side) * 80) - 720 + Math.sin(t * 17) * 40),
+    );
+    set(
+      tyre.gain,
+      (p.slip *
+        p.slip *
+        (0.37 + 0.18 * p.drift) *
+        (rain ? 0.58 : 1) *
+        o.volumeTyre) /
+        75,
+    );
     if (p.impact > 0.12 && t - last > 0.48) {
       last = t;
       let src = c.createBufferSource();

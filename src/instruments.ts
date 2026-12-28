@@ -61,6 +61,11 @@ export function instruments() {
           : road.id === 6
             ? "  ·  GRAND TOUR"
             : "  ·  HWY");
+      const angle = Math.round(
+        (Math.atan2(Math.abs(p.side), Math.max(p.v, 1)) * 180) / Math.PI,
+      );
+      if (p.drift > 0.17 && p.v > 4 && angle >= 6)
+        $("#status").textContent = "DRIFT  ·  " + angle + "°";
       map.clearRect(0, 0, 300, 300);
       map.save();
       map.translate(150, 165);
@@ -144,33 +149,58 @@ export function instruments() {
       }
     }
     if (rain || snow) {
-      let count = (low ? 160 : 490) * o.weatherIntensity * 0.0125;
-      c.lineWidth = snow ? 3 : 1.1;
-      c.strokeStyle = snow ? "#ffffffbc" : "#d1e7fa77";
-      c.beginPath();
       const sweep = Math.abs(Math.sin(t * 3.9));
-      for (let i = 0; i < count; i++) {
-        let x = rand(i) * w,
-          y =
-            ((rand(i + 900) + t * (snow ? 0.14 : 1.25) * (1 + rand(i))) % 1) *
-            h;
-        if (
-          inside &&
-          (y > h * 0.696 ||
-            (wipe &&
-              rain &&
-              y > h * (0.71 - sweep * 0.56) &&
-              x > w * 0.11 &&
-              x < w * 0.91))
-        )
-          continue;
-        c.moveTo(x, y);
-        c.lineTo(
-          x + ((snow ? 1 : 3) * o.wind) / 18,
-          y + (snow ? 2 : 16 + rand(i + 4) * 12),
-        );
+      if (snow) {
+        c.lineWidth = 3;
+        c.strokeStyle = "#ffffffbc";
+        c.beginPath();
+        for (
+          let i = 0;
+          i < (low ? 160 : 490) * o.weatherIntensity * 0.0125;
+          i++
+        ) {
+          const x = rand(i) * w,
+            y = ((rand(i + 900) + t * 0.14 * (1 + rand(i))) % 1) * h;
+          if (inside && y > h * 0.696) continue;
+          c.moveTo(x, y);
+          c.lineTo(x + o.wind / 18, y + 2);
+        }
+        c.stroke();
+      } else if (inside) {
+        // Beads collect on the glass between passes of the wipers.
+        const wave = Math.asin(sweep);
+        for (let i = 0; i < o.weatherIntensity * (low ? 1.1 : 2); i++) {
+          const u = 0.13 + 0.74 * rand(i + 5),
+            v = 0.06 + 0.61 * rand(i + 905);
+          const radius = 0.7 + rand(i + 230) * 1.95;
+          const age = (t * (0.28 + rand(i + 410) * 0.3) + rand(i + 349)) % 1;
+          const x = u * w,
+            y = v * h + age ** 4 * 28;
+          if (y > h * 0.68) continue;
+          let opacity = Math.sin(age * Math.PI);
+          if (wipe) {
+            const pass = Math.asin(clamp((0.71 - y / h) / 0.56));
+            if (wave > pass) continue;
+            opacity *= clamp((pass - wave) * 1.5);
+          }
+          c.globalAlpha = opacity;
+          c.fillStyle = "#18253552";
+          c.beginPath();
+          c.ellipse(x, y, radius, radius * (1 + age ** 3), 0, 0, Math.PI * 2);
+          c.fill();
+          c.fillStyle = "#e6f6ffb0";
+          c.beginPath();
+          c.arc(
+            x - radius * 0.23,
+            y - radius * 0.43,
+            radius * 0.44,
+            0,
+            Math.PI * 2,
+          );
+          c.fill();
+        }
+        c.globalAlpha = 1;
       }
-      c.stroke();
       if (inside && wipe && rain) {
         c.strokeStyle = "#070914";
         c.lineWidth = 7;
@@ -187,19 +217,25 @@ export function instruments() {
       }
     }
     if (!garage && p.impact > 0.01) {
-      c.fillStyle = "rgba(245,93,39," + p.impact * 0.32 + ")";
+      c.fillStyle = "rgba(245,93,39," + p.impact * 0.14 + ")";
       c.fillRect(0, 0, w, h);
     }
-    if (!garage && p.damage > 0.1 && inside) {
+    if (!garage && inside && p.damage > 0.1) {
+      const front = p.dents
+        .filter((d) => !d.side && d.sign < 0)
+        .sort((a, b) => b.depth - a.depth)[0];
+      if (!front || front.depth < 0.52) return;
+      const severity = clamp((front.depth - 0.42) * 1.6);
+      const origin = w * (0.5 + front.along * 0.32);
       c.strokeStyle = "rgba(245,245,255,.42)";
       c.lineWidth = 1.5;
       c.beginPath();
       for (let i = 0; i < 22; i++) {
-        c.moveTo(0.76 * w, 0.28 * h);
+        c.moveTo(origin, 0.28 * h);
         for (let j = 1; j < 6; j++)
           c.lineTo(
-            w * 0.76 + j * 31 * Math.sin(i) * p.damage + rand(j + i) * 12,
-            0.28 * h + j * 26 * Math.cos(i) * p.damage + rand(j - i) * 10,
+            origin + j * 31 * Math.sin(i) * severity + rand(j + i) * 12,
+            0.28 * h + j * 26 * Math.cos(i) * severity + rand(j - i) * 10,
           );
       }
       c.stroke();

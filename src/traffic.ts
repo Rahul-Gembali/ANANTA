@@ -91,6 +91,7 @@ export function traffic(scene: T.Scene) {
     q.v = road.city ? 8 : 16;
     q.side = q.spin = 0;
   }
+  const contact = { x: 0, z: 0, deltaV: 0 };
   function step(
     p: Driver,
     road: Road,
@@ -155,7 +156,9 @@ export function traffic(scene: T.Scene) {
       q.s += dt * (Math.cos(q.yaw) * q.v - Math.sin(q.yaw) * q.side);
     }
     // Two passes for multi-car contacts. Damage feedback has its own timer.
-    let strongest = 0;
+    let strongest = 0,
+      hx = 0,
+      hz = 0;
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < count; i++) {
         const q = fleet[i];
@@ -163,12 +166,23 @@ export function traffic(scene: T.Scene) {
           const b = fleet[j];
           resolve(q, trafficHulls[q.id], b, trafficHulls[b.id]);
         }
-        const hit = resolve(p, playerHulls[o.car], q, trafficHulls[q.id], road);
+        const hit = resolve(
+          p,
+          playerHulls[o.car],
+          q,
+          trafficHulls[q.id],
+          road,
+          contact,
+        );
         if (hit > 1.25) q.brake = 0.8;
-        strongest = Math.max(strongest, hit);
+        if (hit > 0 && contact.deltaV > strongest) {
+          strongest = contact.deltaV;
+          hx = contact.x;
+          hz = contact.z;
+        }
       }
     }
-    if (strongest > 1.25) impact(p, strongest, o.damage);
+    if (strongest > 1.25) impact(p, strongest, o.damage, hx, hz);
   }
   function pool(id, obj, tier) {
     const key = id + 10 * tier;

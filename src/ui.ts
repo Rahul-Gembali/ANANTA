@@ -244,6 +244,7 @@ export function interfaceFor(o: typeof defaults) {
         row("Performance meter", "stats") +
         "<h4>Driving</h4>" +
         row("Handling", "physics", ["Arcade", "Semi-realistic"]) +
+        row("Brake + turn to drift", "brakeDrift") +
         row("Steering response", "steerSpeed") +
         row("Highway assist", "assist") +
         row("Traffic density", "traffic", null, 0, 10) +
@@ -315,7 +316,7 @@ export function interfaceFor(o: typeof defaults) {
               '<div class="keys">' + v[0] + "<kbd>" + v[1] + "</kbd></div>",
           )
           .join("") +
-        "<p>On touchscreens, hold GAS or BRAKE and steer with the arrows. Drag the view to orbit. Pinch to zoom. Hold BRAKE after stopping to reverse. In the city, turn at any junction. Drive north on the central boulevard for the previous highway or south for Grand Tour.</p><p>Standard gamepad · triggers for pedals, left stick to steer, A to start or cycle camera, X for handbrake, B to recover and Start to pause.</p>";
+        "<p>At 30 km/h or faster, steer and tap BRAKE to drift. Switch to GAS to hold the slide, or steer the other way to straighten. E-BRK gives a sharper slide.</p><p>On touchscreens, hold GAS or BRAKE and steer with the arrows. Drag the view to orbit. Pinch to zoom. Hold BRAKE after stopping to reverse. In the city, turn at any junction. Drive north on the central boulevard for the previous highway or south for Grand Tour.</p><p>Standard gamepad · triggers for pedals, left stick to steer, A to start or cycle camera, X for handbrake, B to recover and Start to pause.</p>";
     $("#panel").innerHTML = html;
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;

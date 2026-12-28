@@ -16,7 +16,9 @@ import {
   decal,
   shape,
 } from "./mesh";
-import { cars, clamp } from "./drive.ts";
+import { panels } from "./damage.ts";
+import { playerHulls } from "./contact.ts";
+import { cars } from "./drive.ts";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 // @vehicle/batch — collapse fixed details sharing a material into one draw call
@@ -132,11 +134,10 @@ export function vehicle(id, paintIndex) {
       pivot.position.y = 0.388;
     }
   }
-  let shell: T.Mesh, original, nose: number;
+  let nose: number;
   if (id >= 3) {
     nose = 0.55;
-    shell = sportsCar(id, body, paint, led, tail);
-    original = shell.geometry.attributes.position.array.slice();
+    sportsCar(id, body, paint, led, tail);
   } else if (id === 0) {
     paint.roughness = 0.115;
     paint.metalness = 0.5;
@@ -146,8 +147,7 @@ export function vehicle(id, paintIndex) {
     nose = 0.648;
     for (const side of [-1, 1])
       for (const z of [-1.257, 1.548]) attachWheel(side, z);
-    shell = concept(body, cabin, paint, glass, dark, rim, led, tail, signal);
-    original = shell.geometry.attributes.position.array.slice();
+    concept(body, cabin, paint, glass, dark, rim, led, tail, signal);
   } else {
     // @vehicle/body — transverse loft with circular wheel openings
     const sections = [
@@ -201,9 +201,8 @@ export function vehicle(id, paintIndex) {
         [w * 0.946, arch, z],
       ]);
     }
-    shell = place(body, sheet(rows), paint);
+    const shell = place(body, sheet(rows), paint);
     shell.userData.dynamic = true;
-    original = shell.geometry.attributes.position.array.slice();
     nose = height(front);
     const deck = height(back);
     round(
@@ -558,9 +557,9 @@ export function vehicle(id, paintIndex) {
     root.add(beam, beam.target);
     beams.push(beam);
   }
-  let dent = -1;
+  const updatePanels = panels(body, playerHulls[id].halfLength);
   function update(p, brake, lights, blink, interior, cheap = false) {
-    body.rotation.z = p.roll;
+    body.rotation.z = p.roll * (1 - 0.5 * p.drift);
     body.rotation.x = p.tilt;
     body.position.y = Math.sin(p.wheel * 0.53) * 0.004;
     cabin.visible = !interior;
@@ -569,7 +568,7 @@ export function vehicle(id, paintIndex) {
     if (id >= 3) body.visible = !interior;
 
     for (let w of wheels) {
-      w.pivot.rotation.y = w.front ? -p.steer * 0.48 : 0;
+      w.pivot.rotation.y = w.front ? -p.steer * (0.48 - 0.22 * p.drift) : 0;
       w.wheel.rotation.x = -(w.front ? p.wheel : p.rearWheel);
     }
     led.color.set(lights ? 0xfffbea : 0xc3dbea);
@@ -581,32 +580,7 @@ export function vehicle(id, paintIndex) {
       ),
     );
     for (let b of beams) b.intensity = lights && !cheap ? 292 : 0;
-    if (
-      dent !== p.damage &&
-      !((id === 0 || id >= 3) && dent === -1 && p.damage === 0)
-    ) {
-      dent = p.damage;
-      if (shell.geometry.userData.keep) {
-        shell.geometry = shell.geometry.clone();
-        shell.geometry.userData = {};
-      }
-      const pos = shell.geometry.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        let k = i * 3,
-          x = original[k],
-          z = original[k + 2],
-          d = clamp((Math.abs(z) - 1.74) * 2);
-        pos.setXYZ(
-          i,
-          x * (1 - dent * 0.14 * d * (0.6 + 0.4 * Math.cos(z * 39))),
-          original[k + 1] + d * dent * 0.093 * Math.sin(x * 18 + z * 9),
-          z * (1 - dent * 0.069 * d),
-        );
-      }
-      pos.needsUpdate = true;
-      shell.geometry.computeVertexNormals();
-      shell.geometry.computeBoundingSphere();
-    }
+    updatePanels(p.dents);
   }
   root.traverse((child: any) => {
     child.userData.hero = true;

@@ -6,6 +6,9 @@ Search the exact symbol or marker in the indicated module. Start with the smalle
 | --- | --- | --- |
 | Paint options, stats, default preferences | src/drive.ts | cars, defaults |
 | Curve, height, lanes, city limits | src/drive.ts | Road, biome |
+| Brake and handbrake drifts, throttle and countersteering | src/drive.ts | @physics/drift |
+| Rear tyre marks | src/skids.ts | skidMarks |
+| Localized dents, panel deformation and repair | src/damage.ts | addDent, deform, panels |
 | Acceleration, grip, collision response | src/drive.ts | drive, impact |
 | Car panels, wheels, glass, lamps | src/car.ts | vehicle, @vehicle/body, @vehicle/greenhouse |
 | City architecture, palm trees, highway, materials | src/world.ts | cityCell, palm, asphaltMat, create |
@@ -17,6 +20,7 @@ Search the exact symbol or marker in the indicated module. Start with the smalle
 | Downloaded assets, compressed Vayu mesh | src/assets.ts | loadAssets, pbr, concept |
 | Jaipur signs, gate, shops and auto-rickshaws | src/heritage.ts | market, haveli, gate, trafficAuto |
 | Tree geometry, distance tiers and leaf light | src/groves.ts, src/trees.ts, src/botany.ts | groveKit, treeMeshes, botany, foliageMaterial |
+| Airborne rain, wind and velocity streaks | src/showers.ts | showers |
 | Puddles, ripple rings and wet reflections | src/rain.ts | wetRoad, hollows |
 | Road parallax, metallic flakes | src/surfaceFX.ts | asphalt, finishPaint |
 | Cascaded sun shadows | src/cascades.ts | sunCascades |

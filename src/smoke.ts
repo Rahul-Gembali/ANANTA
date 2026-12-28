@@ -84,7 +84,8 @@ export function tyreSmoke(scene: T.Scene) {
       input.hand ? input.gas : 0,
       input.brake * clamp((Math.abs(p.v) - 14) / 18) * 0.56,
     );
-    acc = strength > 0.12 ? acc + dt * (low ? 5 : 10) : 0;
+    const rate = (low ? 5 : 10) + p.drift * (low ? 6 : 7);
+    acc = strength > 0.12 ? acc + dt * rate : 0;
     const u = Math.sin(p.yaw),
       v = Math.cos(p.yaw);
     while (acc >= 1) {
@@ -93,9 +94,11 @@ export function tyreSmoke(scene: T.Scene) {
         const a = bank[next];
         next = (next + 1) % (low ? 14 : bank.length);
         a.age = 0;
-        a.strength = strength;
-        a.s = p.s - v * 1.6 - u * side;
-        a.x = p.x - u * 1.6 + v * side;
+        a.strength = strength * (1 + p.drift * 0.24);
+        // Interpolate emission between frames so plumes stay spaced under load.
+        const lag = Math.min(dt, acc / rate);
+        a.s = p.s - v * 1.6 - u * side - lag * (p.v * v - p.side * u);
+        a.x = p.x - u * 1.6 + v * side - lag * (p.v * u + p.side * v);
         a.y = road.y(a.s) + 0.19;
       }
     }
@@ -104,7 +107,7 @@ export function tyreSmoke(scene: T.Scene) {
       a.age += dt;
       const f = a.age / 1.4;
       a.mesh.visible = f < 1;
-      a.mesh.scale.setScalar(0.26 + f * (0.91 + a.k * 0.45));
+      a.mesh.scale.setScalar(0.26 + Math.sqrt(f) * (0.91 + a.k * 0.45));
       a.mesh.userData.density = (1 - f) ** 2 * a.strength * 0.53;
       a.mesh.position.set(
         a.x - ox + f * ((a.k - 0.5) * 1.6 + mode.wind * 0.022),

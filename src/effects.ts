@@ -79,7 +79,7 @@ export function effects(scene: T.Scene) {
   function update(p, road, dt, ox, os, weather, lights) {
     let wet = weather === "Rain" || weather === "Storm",
       speed = Math.abs(p.v);
-    stamp += dt * clamp(wet ? speed / 13 : 0, 0, 2) * 72;
+    stamp += dt * clamp(wet ? speed / 13 + p.drift * p.slip : 0, 0, 2) * 72;
     const sy = Math.sin(p.yaw),
       cy = Math.cos(p.yaw);
     while (stamp >= 1) {
@@ -95,14 +95,20 @@ export function effects(scene: T.Scene) {
       for (let i = 0; i < limit; i++) {
         let m = points[i];
         m.y += dt * (0.4 + rand(i) * 0.8);
-        m.x += dt * (rand(i + 343) - 0.5);
+        const fan = (i % 2 ? 1 : -1) * p.drift * p.slip * 2.9;
+        m.x += dt * (rand(i + 343) - 0.5 + cy * fan);
+        m.z -= dt * sy * fan;
         let age = (head + limit - i) % limit;
         loc.setXYZ(i, m.x - ox, age < 85 ? m.y : -900, os - m.z);
       }
       loc.needsUpdate = true;
       g.computeBoundingSphere();
       cloud.material.color.set(0xc0dfee);
-      cloud.material.opacity = clamp(speed / 135, 0, 0.4);
+      cloud.material.opacity = clamp(
+        speed / 135 + p.drift * p.slip * 0.23,
+        0,
+        0.48,
+      );
     }
     beam.visible = lights;
     if (lights) {

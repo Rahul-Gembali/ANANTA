@@ -33,7 +33,15 @@ export const trafficHulls = [
 
 // Minimum separating axis of two oriented rectangles. Never suppress separation
 // on a damage cooldown. The return value is closing speed along the normal.
-export function resolve(a: Body, ha: Hull, b: Body, hb: Hull, road?: Road) {
+export type Contact = { x: number; z: number; deltaV: number };
+export function resolve(
+  a: Body,
+  ha: Hull,
+  b: Body,
+  hb: Hull,
+  road?: Road,
+  hit?: Contact,
+) {
   const dx = b.x - a.x,
     ds = b.s - a.s;
   if (dx * dx + ds * ds > 36) return 0;
@@ -68,7 +76,43 @@ export function resolve(a: Body, ha: Hull, b: Body, hb: Hull, road?: Road) {
     vaS = a.v * az - a.side * ax;
   const vbX = b.v * bx + b.side * bz,
     vbS = b.v * bz - b.side * bx;
-  const closing = (vaX - vbX) * nx + (vaS - vbS) * nz;
+  // Clip the incident edge to the reference face. The centre of the
+  // overlap gives a stable lever arm even when two bumpers are parallel.
+  const tx = nz,
+    ts = -nx;
+  function face(h: Hull, x: number, z: number, dir: number) {
+    const along = x * nx + z * nz,
+      right = z * nx - x * nz;
+    const d = h.halfLength * Math.abs(along) + h.halfWidth * Math.abs(right);
+    const offset =
+      dir *
+      ((Math.abs(along) > 0.065 ? Math.sign(along) * right * h.halfLength : 0) -
+        (Math.abs(right) > 0.065 ? Math.sign(right) * along * h.halfWidth : 0));
+    const span =
+      (Math.abs(along) <= 0.065 ? h.halfLength : 0) +
+      (Math.abs(right) <= 0.065 ? h.halfWidth : 0);
+    return { d, offset, span };
+  }
+  const fa = face(ha, ax, az, 1),
+    fb = face(hb, bx, bz, -1);
+  const lateral = dx * tx + ds * ts;
+  const lo = Math.max(fa.offset - fa.span, lateral + fb.offset - fb.span);
+  const hi = Math.min(fa.offset + fa.span, lateral + fb.offset + fb.span);
+  const across = (lo + hi) * 0.5,
+    forward = fa.d - depth * 0.5;
+  const rx = nx * forward + tx * across,
+    rs = nz * forward + ts * across;
+  const sx = rx - dx,
+    ss = rs - ds;
+  const ia = 3 / (ha.mass * (ha.halfWidth ** 2 + ha.halfLength ** 2));
+  const ib = 3 / (hb.mass * (hb.halfWidth ** 2 + hb.halfLength ** 2));
+  const inv = 1 / ha.mass + 1 / hb.mass;
+  const an = rs * nx - rx * nz,
+    bn = ss * nx - sx * nz,
+    at = rs * tx - rx * ts,
+    bt = ss * tx - sx * ts;
+  const closing =
+    (vaX - vbX) * nx + (vaS - vbS) * nz + a.spin * an - b.spin * bn;
   const share = hb.mass / (ha.mass + hb.mass);
   let push = (depth + 0.002) * share;
   if (road && !road.inside(a.x - nx * push, a.s - nz * push)) push = 0;
@@ -77,21 +121,39 @@ export function resolve(a: Body, ha: Hull, b: Body, hb: Hull, road?: Road) {
   b.x += nx * (depth + 0.002 - push);
   b.s += nz * (depth + 0.002 - push);
   if (closing <= 0) return 0;
-  // Inelastic impact. Tangential friction is bounded to preserve glancing motion.
-  const normal = closing * (1 + 0.13 * clamp((closing - 1) / 9));
+  const impulse =
+    (closing * (1 + 0.115 * clamp((closing - 1) / 10))) /
+    (inv + ia * an * an + ib * bn * bn);
+  const tangent =
+    (vaX - vbX) * tx +
+    (vaS - vbS) * ts +
+    a.spin * at -
+    b.spin * bt -
+    impulse * (ia * at * an + ib * bt * bn);
   const shear = clamp(
-    ((vaX - vbX) * nz - (vaS - vbS) * nx) * 0.28,
-    -0.24 * normal,
-    0.24 * normal,
+    tangent / (inv + ia * at * at + ib * bt * bt),
+    -0.23 * impulse,
+    0.23 * impulse,
   );
-  const ix = nx * normal + nz * shear,
-    iz = nz * normal - nx * shear;
-  a.v -= share * (ix * ax + iz * az);
-  a.side -= share * (ix * az - iz * ax);
-  b.v += (1 - share) * (ix * bx + iz * bz);
-  b.side += (1 - share) * (ix * bz - iz * bx);
-  const twist = clamp((dx * nz - ds * nx) * closing * 0.044, -1.45, 1.45);
-  a.spin = clamp(a.spin + twist * share, -1.6, 1.6);
-  b.spin = clamp(b.spin + twist * (1 - share), -1.6, 1.6);
+  const ix = nx * impulse + tx * shear,
+    iz = nz * impulse + ts * shear;
+  a.v -= (ix * ax + iz * az) / ha.mass;
+  a.side -= (ix * az - iz * ax) / ha.mass;
+  b.v += (ix * bx + iz * bz) / hb.mass;
+  b.side += (ix * bz - iz * bx) / hb.mass;
+  a.spin = clamp(a.spin - ia * (an * impulse + at * shear), -2.3, 2.3);
+  b.spin = clamp(b.spin + ib * (bn * impulse + bt * shear), -2.3, 2.3);
+  if (hit) {
+    const front = nx * ax + nz * az,
+      right = nx * az - nz * ax;
+    const lateralHit = Math.abs(right) > Math.abs(front);
+    hit.x = lateralHit
+      ? Math.sign(right)
+      : clamp((rx * az - rs * ax) / ha.halfWidth, -0.96, 0.96);
+    hit.z = lateralHit
+      ? clamp(-(rx * ax + rs * az) / ha.halfLength, -0.96, 0.96)
+      : -Math.sign(front);
+    hit.deltaV = impulse / ha.mass;
+  }
   return closing;
 }

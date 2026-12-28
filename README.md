@@ -23,6 +23,7 @@ Grand Tour streams 80 m road sections in both directions. The first landscape ch
 | Start / choose car | Enter / left and right arrows |
 | Throttle / brake and reverse | W / S or up / down |
 | Steering | A / D or left / right |
+| Start a drift from 30 km/h | Steer and tap S or down arrow |
 | Handbrake / stationary burnout | Space / hold W and Space together |
 | Select camera / hold rear view | C / B |
 | Look / zoom | Drag / wheel |
@@ -34,6 +35,8 @@ Grand Tour streams 80 m road sections in both directions. The first landscape ch
 | Instruments / pause | U / Esc or P |
 
 **Touch** — Hold GAS or BRAKE, use the arrows or tilt on supported devices, drag the view and pinch to zoom. Hold BRAKE after stopping to reverse. Use the top buttons for routes, weather, views, recovery, settings, fullscreen and pause. Landscape mode gives more room for controls.
+
+**Drifting** — At 30 km/h or more, steer into a bend and tap BRAKE. Release BRAKE and apply GAS while steering to sustain the slide. Steer briefly in the opposite direction to straighten out. Use E-BRK for a sharper turn. The HUD shows your slip angle during a drift. You can disable **Brake + turn to drift** in Settings and keep using the handbrake.
 
 **Standard gamepad** — Use left stick and triggers, X for the handbrake, A to start or cycle views, B to recover, Start to pause, and shoulder buttons for indicators. Standard mappings and device permissions vary.
 
@@ -54,13 +57,13 @@ See CODEMAP.md for the feature index and TESTING.md for test coverage. Third-par
 
 ## Scope
 
-This playable build uses a stylized fictional landscape and simplified vehicle dynamics. The garage performance figures are fictional vehicle specifications. A fixed-step motion model approximates tire slip, weight transfer, steering assistance and gears. Cosmetic damage deforms parts of the body and draws cracks. Traffic uses lane-following and timed crossings. A 100 Hz contact solver tests oriented rectangles for the player and traffic, separates overlapping hulls and transfers speed according to mass, contact direction and closing speed. Damage cooldown does not disable collision response. This is an arcade model. It approximates tire slip, glancing blows and rotation, and can produce unusual motion in crowded pileups. The Agni RS, Vajra E and traffic models use wheels baked into their body meshes. The Vayu GT, Tejas R and Arka X have animated wheels. Traffic follows the principal avenues. The eight curved connections are open to the driver. Roadside establishments are scenery.
+This playable build uses a stylized fictional landscape and simplified vehicle dynamics. The garage performance figures are fictional vehicle specifications. A fixed-step motion model approximates tire slip, weight transfer, steering assistance and gears. Impacts dent the struck panel, including nearby lamps and trim. Only hard front impacts crack the windshield. Repair restores the original body shape. Traffic uses lane-following and timed crossings. A 100 Hz contact solver tests oriented rectangles for the player and traffic, separates overlapping hulls and transfers momentum according to mass, rotational inertia, impact position and relative velocity at contact. Shallow hits slide along the road barriers. Damage cooldown does not disable collision response. This is an arcade model. It approximates tire slip, glancing blows and rotation, and can produce unusual motion in crowded pileups. The Agni RS, Vajra E and traffic models use wheels baked into their body meshes. The Vayu GT, Tejas R and Arka X have animated wheels. Traffic follows the principal avenues. The eight curved connections are open to the driver. Roadside establishments are scenery.
 
 The cockpit uses a dashboard overlay. High and Ultra capture the surrounding streets in a 128-pixel cube map for the player car. The lighter driving modes use a prefiltered sky. Coastal water adds a reduced-resolution mirrored camera. Weather and sky simulation are approximate. The road streams in chunks on the main thread and a fast drive may reveal distant geometry loading. The game runs entirely in the browser without an account or multiplayer server. Multiplayer, motorcycles, full mechanical damage, fully modeled interiors and native-quality ray-traced rendering are outside this build.
 
 ## Rendering
 
-Choose **Time & weather → Midnight rain** for a view of the temple lights, vehicles and shopfronts reflected in the road. Rain and storms produce little expanding rings. **Road wetness** also lets you keep the puddles without active rain. To save rendering time, turn off **Wet road reflections** in Settings. This keeps the ripples and wet asphalt.
+Choose **Time & weather → Midnight rain** for a view of the temple lights, vehicles and shopfronts reflected in the road. Wind and vehicle speed change the angle and length of falling drops. Nearby objects obscure the rain behind them. In the cockpit, water beads collect between wiper passes. Rain and storms also produce expanding rings in puddles. **Road wetness** also lets you keep the puddles without active rain. To save rendering time, turn off **Wet road reflections** in Settings. This keeps the ripples and wet asphalt.
 
 <img src="screenshots/sun-temple-rain.webp" width="300" alt="Illuminated Sun Temple and rain reflections from the first city junction in a portrait browser">
 

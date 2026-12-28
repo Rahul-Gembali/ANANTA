@@ -1,3 +1,5 @@
+import { skidMarks } from "./skids";
+import { showers } from "./showers";
 import { meter } from "./meter";
 import { loadBotany } from "./botany";
 import { lens } from "./lens";
@@ -98,8 +100,10 @@ async function run() {
     atm = sky(scene, software),
     fleet = traffic(scene),
     fx = effects(scene),
+    tracks = skidMarks(scene),
     smoke = tyreSmoke(scene);
   const drawOcean = ocean(scene, renderer, land.water, atm);
+  const drops = showers(scene);
   const drawRain = wetRoad(scene, renderer, land.asphaltMat, atm);
   const compose = lens(renderer, scene, cam);
   const shadows = sunCascades(atm.sun, cam, renderer);
@@ -207,12 +211,14 @@ async function run() {
     p = initial(road);
     if (keep) {
       p.damage = old.damage;
+      p.dents = old.dents;
       p.dist = old.dist;
     }
     startDistance = p.dist;
     land.reset();
     fleet.reset();
     fx.reset();
+    tracks.reset();
     smoke.reset();
     clear();
     view = 0;
@@ -234,15 +240,18 @@ async function run() {
   }
   function recover() {
     fx.reset();
+    tracks.reset();
     smoke.reset();
     const dist = p.dist,
-      damage = p.damage;
+      damage = p.damage,
+      dents = p.dents;
     if (road.city) {
       const { x, s } = p;
       p = initial(road, clamp(s, -332, 332));
       p.x = clamp(nearest(x), -336, 336) - 2.1;
     } else p = initial(road, p.s);
     p.damage = damage;
+    p.dents = dents;
     p.dist = dist;
     camYaw = p.yaw;
     lookReset();
@@ -329,6 +338,8 @@ async function run() {
     if (a === "recover") recover();
     if (a === "repair") {
       p.damage = 0;
+      p.dents = [];
+      p.cool = 0;
       notify("Vehicle repaired");
     }
     if (a === "lights") {
@@ -608,6 +619,7 @@ async function run() {
       while (acc >= 1 / 100) {
         drive(p, road, mode, input, 0.01);
         fleet.step(p, road, mode, 0.01, t - acc + 0.01);
+        tracks.sample(p, 0.01, w === "Rain" || w === "Storm", road);
         acc -= 0.01;
         if (
           road.city &&
@@ -649,6 +661,7 @@ async function run() {
       inside = play && (which === 1 || which === 5);
     const lights = lightsOn();
 
+    if (active) tracks.draw(ox, os);
     if (active) fx.update(p, road, dt, ox, os, w, lights);
     player.update(
       p,
@@ -679,8 +692,14 @@ async function run() {
     } else {
       if (cam.view?.enabled) cam.clearViewOffset();
       cam.fov = o.fov + Math.min(8, Math.abs(p.v) * 0.11);
+      // Keep the road in sight while the rear swings across the chase view.
+      const follow =
+        p.yaw +
+        (which === 0
+          ? p.drift * 0.7 * Math.atan2(p.side, Math.max(3, p.v))
+          : 0);
       camYaw +=
-        Math.atan2(Math.sin(p.yaw - camYaw), Math.cos(p.yaw - camYaw)) *
+        Math.atan2(Math.sin(follow - camYaw), Math.cos(follow - camYaw)) *
         (1 - Math.exp(-dt * 8));
       // Frame the plaza on the first approach, then blend back to the
       // driver's heading as the car rolls away. No steering input changes.
@@ -815,6 +834,7 @@ async function run() {
       probe(player, mode, atm, play, t, low, road.id);
 
       drawOcean(cam, pos, road, p.s, ox, os, t, mode, low, !play);
+      drops(cam, p, mode, t, active ? dt : 0, ox, os, low, inside, lights);
       refreshSun?.();
       compose(p, player, atm, mode, t, dt, play, low, ox, os, which, lights);
       lastFrame = sig;
