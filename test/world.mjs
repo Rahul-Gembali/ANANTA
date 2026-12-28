@@ -111,3 +111,14 @@ test("adjacent packed road tiles decode to exactly the same edge on both sides o
     assert.ok(Math.abs(a.y - road.y(s)) < 0.001);
   }
 });
+
+test("Sun Temple plaza clears the boulevard and curved approach", () => {
+  const city = new Road(3);
+  for (let x = 10.5; x <= 30.5; x += 0.5)
+    for (let s = 38.5; s <= 69.5; s += 0.5) assert.ok(!city.inside(x, s));
+  for (const [x, s] of avenuePath(avenues.get("0,0"))) {
+    const dx = Math.max(0, Math.abs(x - 20.5) - 10);
+    const ds = Math.max(0, Math.abs(s - 54) - 15.5);
+    assert.ok(Math.hypot(dx, ds) > 9.5);
+  }
+});

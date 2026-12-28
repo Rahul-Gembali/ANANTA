@@ -30,7 +30,7 @@ with sync_playwright() as runner:
     step()
     assert page.locator("#garage").is_visible()
     press("settings")
-    for setting in ["stats","clouds","volumetric","caustics","planar","transmission","aces","flakes","parallax","cascades","smoke","heat","rays","blur","reflect"]:
+    for setting in ["stats","clouds","volumetric","caustics","roadMirror","planar","transmission","aces","flakes","parallax","cascades","smoke","heat","rays","blur","reflect"]:
         assert page.locator(f"[data-set={setting}]").is_checked()
     assert page.locator("a[href*='creativecommons.org']").count() >= 2
     press("close")
@@ -50,8 +50,15 @@ with sync_playwright() as runner:
     assert page.locator("#way").inner_text() == "Konkan Coast"
     press("camera")
     step()
+    press("settings")
+    page.evaluate('document.querySelector("[data-set=roadMirror]").click()')
+    press("close")
     press("weather")
     press("rain")
+    step()
+    press("settings")
+    page.evaluate('document.querySelector("[data-set=roadMirror]").click()')
+    press("close")
     step()
     press("pause")
     press("city")

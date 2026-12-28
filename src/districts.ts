@@ -1,7 +1,7 @@
 // Route ribs in city block coordinates. The same centre lines drive pavement,
 // the minimap and the drivable corridors. Coordinates increase northward.
 export const avenues = new Map<string, number>([
-  ["0,0", 1],
+  ["0,0", 3],
   ["1,1", 2],
   ["2,2", 1],
   ["-2,0", -2],
@@ -14,11 +14,14 @@ export function avenuePath(kind: number) {
   return Array.from({ length: 25 }, (_, i) => {
     const t = i / 24;
     const y =
-      t * 112 + (Math.abs(kind) === 2 ? 13 : 5) * Math.sin(2 * Math.PI * t);
+      t * 112 +
+      (kind === 3
+        ? -12 * Math.sin(Math.PI * t)
+        : (Math.abs(kind) === 2 ? 13 : 5) * Math.sin(2 * Math.PI * t));
     return [t * 112, kind > 0 ? y : 112 - y];
   });
 }
-const paths = new Map([1, -1, 2, -2].map((k) => [k, avenuePath(k)]));
+const paths = new Map([1, -1, 2, -2, 3].map((k) => [k, avenuePath(k)]));
 export function onAvenue(x: number, s: number) {
   const i = Math.floor(x / 112),
     j = Math.floor(s / 112);

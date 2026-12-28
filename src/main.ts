@@ -6,6 +6,7 @@ import { paintProbe } from "./paint";
 import { loadFleet } from "./fleetModels";
 import { tyreSmoke } from "./smoke";
 
+import { wetRoad } from "./rain";
 import { ocean } from "./ocean";
 import { loadAssets } from "./assets";
 import { effects } from "./effects";
@@ -99,6 +100,7 @@ async function run() {
     fx = effects(scene),
     smoke = tyreSmoke(scene);
   const drawOcean = ocean(scene, renderer, land.water, atm);
+  const drawRain = wetRoad(scene, renderer, land.asphaltMat, atm);
   const compose = lens(renderer, scene, cam);
   const shadows = sunCascades(atm.sun, cam, renderer);
   let player = vehicle(o.car, o.paint[o.car]);
@@ -196,6 +198,7 @@ async function run() {
     lookReset();
     notify(views[view]);
   }
+  let startDistance = 0;
   function setMode(value, keep = false) {
     const old = p;
     play = value;
@@ -206,6 +209,7 @@ async function run() {
       p.damage = old.damage;
       p.dist = old.dist;
     }
+    startDistance = p.dist;
     land.reset();
     fleet.reset();
     fx.reset();
@@ -540,6 +544,9 @@ async function run() {
           o.aces,
           o.transmission,
           o.planar,
+          o.roadMirror,
+          o.wetness,
+          o.weatherIntensity,
           o.volumetric,
           o.caustics,
           o.flakes,
@@ -675,9 +682,17 @@ async function run() {
       camYaw +=
         Math.atan2(Math.sin(p.yaw - camYaw), Math.cos(p.yaw - camYaw)) *
         (1 - Math.exp(-dt * 8));
+      // Frame the plaza on the first approach, then blend back to the
+      // driver's heading as the car rolls away. No steering input changes.
+      const approach =
+        road.city && which === 0 ? clamp(1 - (p.dist - startDistance) / 16) : 0;
+      const framing = approach * approach * (3 - 2 * approach);
+      const portrait = clamp((1.16 - cam.aspect) * 1.6);
+      cam.fov += framing * (1 - portrait) * 5;
       const orbit = [0, 6, 7, 8].includes(which),
         a =
           (orbit ? camYaw : p.yaw) +
+          framing * (0.065 + portrait * 0.255) +
           (which === 6 ? 0.85 : which === 7 ? 0.94 * Math.sin(t * 0.32) : 0) +
           drag;
       const dir = V(Math.sin(a), 0, -Math.cos(a)),
@@ -703,7 +718,11 @@ async function run() {
             -d * Math.cos(angle),
           ),
         );
-        dest = offset(0, 0.88, which === 6 || which === 7 ? 0 : 4);
+        dest = offset(
+          0,
+          0.88 + framing * (1 - portrait) * 1.16,
+          which === 6 || which === 7 ? 0 : 4,
+        );
       } else {
         let [right, y, z] = {
           1: [0.38, 1.19, -0.05],
@@ -770,6 +789,9 @@ async function run() {
       o.aces,
       o.transmission,
       o.planar,
+      o.roadMirror,
+      o.wetness,
+      o.weatherIntensity,
       o.volumetric,
       o.caustics,
       o.flakes,
@@ -789,6 +811,7 @@ async function run() {
       smoke.update(p, road, active ? dt : 0, ox, os, mode, input, atm, low);
       updateSurfaces(atm, mode, low);
       land.light(cam, atm, mode);
+      drawRain(cam, pos, road, p.s, ox, os, t, mode, low, !play);
       probe(player, mode, atm, play, t, low, road.id);
 
       drawOcean(cam, pos, road, p.s, ox, os, t, mode, low, !play);

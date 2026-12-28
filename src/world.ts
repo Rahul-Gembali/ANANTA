@@ -256,8 +256,8 @@ function cityCell(group, b: Batch, lit: Batch, i, j, seed) {
   if (kind) {
     plaza(group, b, lit, kind, i, j);
     if (i === 0 && j === 0) {
-      gate(group, b, lit, 0, 0, -55, pavilion);
-      for (const z of [-27, -39, -76]) garlands(b, lit, z);
+      gate(group, b, lit, 0, 0, -86, pavilion);
+      for (const z of [-69, -78, -95]) garlands(b, lit, z);
     }
   } else {
     b.stone.box(56, 0.087, -56, 92, 0.18, 92, 0xe4d1cc);
@@ -389,6 +389,8 @@ export function world(scene: T.Scene) {
     rock = pbr("rock_face", 1.15, true),
     groves = groveKit();
   stone.userData.unit = 4;
+  const templeStone = stone.clone();
+  templeStone.userData.uplight = true;
   rock.userData.unit = 12;
   winter.userData.unit = 8;
   dunes.userData.unit = 12;
@@ -912,7 +914,7 @@ export function world(scene: T.Scene) {
     }
     groves.plant(group, b.plants, road.seed);
     b.glass.build(group, glass, false);
-    b.stone.build(group, stone);
+    b.stone.build(group, group.userData.sunTemple ? templeStone : stone);
     b.rocky.build(group, rock);
     const surface = biome(s0, road.id, road.seed);
     b.soil.build(
@@ -1005,7 +1007,7 @@ export function world(scene: T.Scene) {
       o.wetness * 0.01,
       ["Rain", "Storm"].includes(o.weather) ? o.weatherIntensity / 100 : 0,
     );
-    asphaltMat.roughness = mix(0.885, 0.18, wet);
+    asphaltMat.roughness = mix(0.885, 0.48, wet);
     asphaltMat.metalness = mix(0.03, 0.3, wet);
     asphaltMat.color.set(0xe1dfe2).multiplyScalar(1 - 0.58 * wet);
   }
@@ -1014,6 +1016,7 @@ export function world(scene: T.Scene) {
     reset,
     chunks,
     water,
+    asphaltMat,
     light: groves.light,
     cornerCounts,
     get revision() {

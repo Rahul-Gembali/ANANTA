@@ -266,6 +266,7 @@ export function interfaceFor(o: typeof defaults) {
         row("ACES filmic tone mapping", "aces") +
         row("Volumetric clouds", "clouds") +
         row("Volumetric fog", "volumetric") +
+        row("Wet road reflections", "roadMirror") +
         row("Coastal reflections", "planar") +
         row("Leaf translucency", "transmission") +
         row("Water caustics", "caustics") +

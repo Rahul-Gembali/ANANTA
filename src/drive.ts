@@ -88,6 +88,7 @@ export const defaults = {
   volumetric: true,
   aces: true,
   planar: true,
+  roadMirror: true,
   transmission: true,
   caustics: true,
   reflect: true,

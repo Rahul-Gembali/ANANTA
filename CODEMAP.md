@@ -17,6 +17,7 @@ Search the exact symbol or marker in the indicated module. Start with the smalle
 | Downloaded assets, compressed Vayu mesh | src/assets.ts | loadAssets, pbr, concept |
 | Jaipur signs, gate, shops and auto-rickshaws | src/heritage.ts | market, haveli, gate, trafficAuto |
 | Tree geometry, distance tiers and leaf light | src/groves.ts, src/trees.ts, src/botany.ts | groveKit, treeMeshes, botany, foliageMaterial |
+| Puddles, ripple rings and wet reflections | src/rain.ts | wetRoad, hollows |
 | Road parallax, metallic flakes | src/surfaceFX.ts | asphalt, finishPaint |
 | Cascaded sun shadows | src/cascades.ts | sunCascades |
 | Velocity blur, heat and sun shafts | src/lens.ts | lens |

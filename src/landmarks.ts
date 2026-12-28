@@ -8,7 +8,16 @@ const bell = new T.CylinderGeometry(0.45, 1, 1, 12);
 let wheel: T.MeshStandardMaterial;
 // A stepped Odisha-inspired hall with carved chariot wheels. The photograph
 // is a surface detail on the plinth, surrounded by raised stonework.
-export function temple(group, b, x, y, z, side = 1, style = 0) {
+export function temple(
+  group,
+  b,
+  x,
+  y,
+  z,
+  side = 1,
+  style = 0,
+  featured = false,
+) {
   const stone = b.stone,
     honey = style ? 0xedbb78 : 0xdba37d,
     red = style ? 0xb44522 : 0x9d543c;
@@ -26,7 +35,7 @@ export function temple(group, b, x, y, z, side = 1, style = 0) {
     });
     wheel.userData.keep = disc.userData.keep = true;
   }
-  const wheels = new T.InstancedMesh(disc, wheel, 6);
+  const wheels = new T.InstancedMesh(disc, wheel, featured ? 8 : 6);
   const obj = new T.Object3D();
   for (let i = 0; i < 6; i++) {
     const dz = (i - 2.5) * 3.4;
@@ -36,6 +45,15 @@ export function temple(group, b, x, y, z, side = 1, style = 0) {
     obj.updateMatrix();
     wheels.setMatrixAt(i, obj.matrix);
     box(-8.23, 2.55, dz, 0.42, 0.31, 0.31, 0xd4a473);
+  }
+  if (featured) {
+    for (const sign of [-1, 1]) {
+      obj.position.set(x + sign * 5.45, y + 2.56, z + 10.55);
+      obj.rotation.y = 0;
+      obj.updateMatrix();
+      wheels.setMatrixAt(sign < 0 ? 6 : 7, obj.matrix);
+      box(sign * 5.45, 2.56, 10.63, 0.28, 0.28, 0.45, 0xf5bf75);
+    }
   }
   wheels.computeBoundingSphere();
   wheels.receiveShadow = true;
@@ -57,7 +75,7 @@ export function temple(group, b, x, y, z, side = 1, style = 0) {
       22 - i * 1.36,
       i % 2 ? honey : red,
     );
-  const rings = style ? 9 : 14;
+  const rings = style ? 9 : featured ? 12 : 14;
   for (let j = 0; j < rings; j++) {
     const a = j / rings,
       w = style ? 11 - 8 * a : 10 - 6.7 * a * a;
@@ -193,7 +211,78 @@ export function plaza(group, b, lit, kind, i, j) {
     far = kind > 0 ? -39 : -73;
   if (kind < 0) charbagh(b, lit, 24, near);
   else if (i === 2 && j === 2) stop(group, b, lit, 3, 24, 0, near, 1);
-  else temple(group, b, 24, 0, near, 1, Math.abs(kind) - 1);
+  else if (kind === 3) {
+    group.userData.sunTemple = true;
+    // Keep the front steps, wheels and the long western façade clear of the gate.
+    const x = 20.5,
+      z = -54;
+    temple(group, b, x, 0, z, 1, 0, true);
+    for (let tier = 0; tier < 12; tier++) {
+      const w = 10 - 6.7 * (tier / 12) ** 2;
+      for (const k of [-1, 0, 1]) {
+        const y = 12.92 + tier * 0.91;
+        lit.box(
+          x + 1 + k * w * 0.31,
+          y,
+          z - 2 + w * 0.5 + 0.34,
+          0.095,
+          0.41,
+          0.045,
+          0xffac3f,
+        );
+        lit.box(
+          x + 1 - w * 0.5 - 0.34,
+          y,
+          z - 2 + k * w * 0.31,
+          0.045,
+          0.41,
+          0.095,
+          0xffac3f,
+        );
+      }
+    }
+    lit.geo(rodGeo, x + 1, 24.06, z - 2, 2.52, 0.14, 2.52, 0xffae47);
+    for (const sign of [-1, 1]) {
+      for (let i = 0; i < 4; i++) {
+        const X = x + sign * 3.55,
+          Z = z + 14.7 - i * 1.23;
+        b.geo(rodGeo, X, 0.53 + i * 0.93, Z, 0.25, 1.03, 0.25, 0xb06937);
+        lit.geo(cap, X, 1.06 + i * 0.93, Z, 0.27, 0.42, 0.27, 0xffad32);
+      }
+    }
+    for (let d = -9; d <= 9; d += 3)
+      lit.box(x - 6.56, 7.9, z + d, 0.1, 0.38, 0.38, 0xffc369);
+    for (const [h, w, d] of [
+      [4.19, 17, 21.8],
+      [9.48, 16, 22],
+      [11.65, 9.4, 16.56],
+      [12.25, 7.75, 15.2],
+    ]) {
+      lit.box(x, h, z + d * 0.5 + 0.012, w, 0.065, 0.062, 0xffbd62);
+      lit.box(x - w * 0.5 - 0.012, h, z, 0.062, 0.065, d, 0xffbd62);
+    }
+    for (let k = -3; k <= 3; k++) {
+      b.stone.box(x + k * 1.9, 8.26, z + 9.5, 1.5, 0.72, 0.7, 0xf3c17c);
+      lit.box(x + k * 1.9, 8.24, z + 9.87, 0.33, 0.27, 0.12, 0xffc069);
+    }
+    for (const sign of [-1, 1]) {
+      b.stone.box(x + sign * 4.18, 6.42, z + 7.7, 0.78, 4.5, 0.86, 0xeaae66);
+      lit.box(x + sign * 4.18, 6.47, z + 8.16, 0.16, 2.3, 0.1, 0xffac47);
+    }
+    b.stone.box(x, 0.08, z, 20, 0.16, 31, 0xd3986b);
+    decal(
+      group,
+      "सूर्य मंदिर   •   SUN TEMPLE",
+      10.8,
+      1.25,
+      x,
+      9.45,
+      z + 11.08,
+      "#893a21",
+      "#fff1b9",
+      64,
+    );
+  } else temple(group, b, 24, 0, near, 1, Math.abs(kind) - 1);
   for (let k = 0; k < 4; k++) {
     const x = 82 + 8 * (k % 2),
       z = far + 8 * Math.floor(k / 2);
@@ -208,7 +297,10 @@ export function plaza(group, b, lit, kind, i, j) {
     [92, -54],
     [91, far - 12],
   ])
-    if ((kind > 0 ? Math.abs(x + z) : Math.abs(x - z - 112)) > 32)
+    if (
+      !(kind === 3 && x < 40) &&
+      (kind > 0 ? Math.abs(x + z) : Math.abs(x - z - 112)) > 32
+    )
       b.plants.push([x, -0.12, z, 7, 0]);
 }
 export function stop(group, b, lit, kind, x, y, z, side) {

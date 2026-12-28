@@ -5,6 +5,7 @@ import {
   positionLocal,
   select,
   vec2,
+  vec3,
   texture,
   normalMap,
   materialColor,
@@ -30,6 +31,13 @@ function sharedMaterial(source) {
   ).div(source.userData.unit || 8);
   const arm = texture(source.aoMap, coord);
   m.colorNode = texture(source.map, coord).rgb.mul(materialColor.rgb);
+  // The lit temple has a warm stone wash, dark in carved recesses.
+  // Keep the natural colour variation of the sandstone under the light.
+  if (source.userData.uplight) {
+    m.emissiveNode = texture(source.map, coord)
+      .rgb.mul(arm.r)
+      .mul(vec3(0.52, 0.29, 0.14));
+  }
   m.aoNode = arm.r;
   m.roughnessNode = arm.g.mul(materialRoughness);
   m.normalNode = normalMap(

@@ -12,7 +12,7 @@ For offline play, download **docs/index.html** and open it in a recent desktop b
 
 Choose a car with the arrows, select paint and drag to inspect it. Choose Route or Conditions before starting. Open Settings from the top bar in the garage or while driving to tune traffic, steering, handling, graphics, audio and camera behaviour. Choosing a different route resets the vehicle's position. Returning to the garage starts a new trip. Your last settings and a separate saved drive preset use local browser storage when available.
 
-Each session opens in **Ananta City**. Take the diagonal beside the gate for a curved route between the old market district and the glass towers. Look for stepped Odisha-inspired temples with carved chariot wheels and four-towered pavilions inspired by the Deccan. Follow the central boulevard north through the sandstone gate to enter your previous highway, initially Konkan Coast. The south exit starts Grand Tour. Each exit changes scenes and carries over the car, damage and trip distance. Press J or use Return to city in the pause menu to teleport back.
+Each session opens in **Ananta City**. Look right from the starting junction to see the illuminated Sun Temple, 54 m along the main boulevard before the sandstone gate. The opening camera settles behind your car as you drive the first 16 m. Take the curved side road to bypass the temple plaza. Look for stepped Odisha-inspired temples with carved chariot wheels and four-towered pavilions inspired by the Deccan. Follow the central boulevard north through the sandstone gate to enter your previous highway, initially Konkan Coast. The south exit starts Grand Tour. Each exit changes scenes and carries over the car, damage and trip distance. Press J or use Return to city in the pause menu to teleport back.
 
 Grand Tour streams 80 m road sections in both directions. The first landscape change comes after 960 m and the rest follow every 1.2 km. Every 6 km includes coast, mountains, forest, desert and snow. To reproduce a journey, use the same Highway seed in Choose route and select the same route. Roadside temples, stalls, water towers, cafés, dhabas and lodges are separated by at least 400 m. The city remains the default on reload.
 
@@ -60,6 +60,11 @@ The cockpit uses a dashboard overlay. High and Ultra capture the surrounding str
 
 ## Rendering
 
+Choose **Time & weather → Midnight rain** for a view of the temple lights, vehicles and shopfronts reflected in the road. Rain and storms produce little expanding rings. **Road wetness** also lets you keep the puddles without active rain. To save rendering time, turn off **Wet road reflections** in Settings. This keeps the ripples and wet asphalt.
+
+<img src="screenshots/sun-temple-rain.webp" width="300" alt="Illuminated Sun Temple and rain reflections from the first city junction in a portrait browser">
+
+
 Use **Settings → Graphics → High** or **Ultra** for local paint reflections and sharper sun shadows. In **Conditions**, choose **Misty dawn** to try layered mist and headlight scattering. Adjust **Mist density** independently. Ultra caps resolution at 8.4 million pixels. Use Auto if frame rate drops.
 
 ![Misty dawn in Ananta City](screenshots/misty-dawn.webp)
@@ -75,6 +80,7 @@ Use **Settings → Graphics → High** or **Ultra** for local paint reflections 
 | Planar reflection | Mirrored camera with a rippled ocean grid |
 | Water caustics approximation | Animated cellular light field on a shallow submerged shelf |
 | Fresnel rim light | Angle-dependent specular response on clearcoat paint |
+| Wet road reflections | A reduced-resolution camera mirrors the scene around the local road slope. Surface depressions and animated ripples vary the reflection. The approximation works best close to the car and on flatter roads. |
 | Volumetric fog | Half-resolution mist with depth-aware reconstruction and distance haze |
 | Volumetric clouds | Sunlit 3D density field with wind and a separate toggle |
 | Metallic flakes | View-dependent glints anchored in the paint under the clearcoat |
