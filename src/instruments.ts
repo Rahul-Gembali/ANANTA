@@ -45,7 +45,7 @@ export function instruments() {
       $("#meters").textContent =
         Math.round(p.rpm) +
         " RPM   ·   " +
-        Math.round(100 - p.damage * 100) +
+        Math.round(100 - (o.collisions && o.damage ? p.damage : 0) * 100) +
         "% BODY";
       $("#status").textContent =
         (signal === -1 || signal === 2 ? "◀  " : "") +
@@ -220,7 +220,7 @@ export function instruments() {
       c.fillStyle = "rgba(245,93,39," + p.impact * 0.14 + ")";
       c.fillRect(0, 0, w, h);
     }
-    if (!garage && inside && p.damage > 0.1) {
+    if (!garage && inside && o.collisions && o.damage && p.damage > 0.1) {
       const front = p.dents
         .filter((d) => !d.side && d.sign < 0)
         .sort((a, b) => b.depth - a.depth)[0];

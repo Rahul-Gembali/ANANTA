@@ -67,7 +67,9 @@ export const defaults = {
   traffic: 4,
   physics: "Arcade",
   brakeDrift: true,
+  collisions: true,
   damage: true,
+  volumeCrash: 65,
   grip: true,
   stats: true,
   solo: false,
@@ -203,6 +205,25 @@ export function initial(road: Road, s = 0) {
     lastFace: 0,
     lastForce: 0,
     impact: 0,
+    hit: null as null | {
+      x: number;
+      z: number;
+      force: number;
+      scrape: number;
+      yaw: number;
+      worldX: number;
+      worldS: number;
+    },
+    scrape: 0,
+    shift: 0,
+    load: 0,
+    yawRate: 0,
+    pitchRate: 0,
+    rollRate: 0,
+    travel: 0,
+    travelRate: 0,
+    tyreSlip: 0,
+    brakeLock: 0,
     slip: 0,
     drift: 0,
     driftHold: 0,
@@ -221,6 +242,7 @@ export function impact(
   damage: boolean,
   x = 0,
   z = -1,
+  scrape = 0,
 ) {
   const face = Math.abs(x) > Math.abs(z) ? Math.sign(x) : 2 * Math.sign(z);
   if (
@@ -228,16 +250,80 @@ export function impact(
     (p.cool > 0 && p.lastFace === face && strength <= p.lastForce * 1.35)
   )
     return;
+  p.hit = {
+    x,
+    z,
+    force: strength,
+    scrape,
+    yaw: p.yaw,
+    worldX: p.x,
+    worldS: p.s,
+  };
+  p.driftHold = 0;
+  p.drift *= 0.35;
   p.cool = 0.32;
   p.lastFace = face;
   p.lastForce = strength;
   p.impact = Math.max(p.impact, clamp(strength / 19, 0.06, 1));
-  p.tilt = clamp(p.tilt + z * p.impact * 0.052, -0.09, 0.09);
-  p.roll = clamp(p.roll + x * p.impact * 0.064, -0.14, 0.14);
+  p.pitchRate = clamp(p.pitchRate + z * p.impact * 1.18, -1.55, 1.55);
+  p.rollRate = clamp(p.rollRate + x * p.impact * 1.28, -1.65, 1.65);
+  p.tilt = clamp(p.tilt + 0.01 * p.pitchRate, -0.076, 0.076);
+  p.roll = clamp(p.roll + 0.01 * p.rollRate, -0.09, 0.09);
+  p.travelRate = -p.impact * 0.53;
   if (damage) {
     p.damage = clamp(p.damage + (strength - 1.4) * 0.017);
     addDent(p.dents, x, z, strength);
   }
+}
+// Per-car wheelbase (m), suspension frequency (rad/s), shift time and lateral response.
+const setup = [
+  [2.81, 13, 0.155, 0.96],
+  [2.87, 16, 0.105, 1.08],
+  [2.87, 10, 0.23, 0.88],
+  [2.68, 17, 0.09, 1.12],
+  [2.75, 15, 0, 1.02],
+];
+const ratios = [0, 0.184, 0.31, 0.462, 0.626, 0.81, 1.02];
+export function clearImpact(p: Driver) {
+  p.impact = p.cool = p.scrape = p.spin = p.lastForce = 0;
+  p.hit = null;
+  p.pitchRate = p.rollRate = p.travelRate = p.travel = 0;
+}
+function transmission(
+  p: Driver,
+  car: number,
+  gas: number,
+  hand: boolean,
+  dt: number,
+) {
+  const electric = car === 4;
+  const scale = cars[car].speed / 3.6;
+  const speed = Math.abs(p.v);
+  p.shift = Math.max(0, p.shift - dt);
+  const last = p.gear;
+  if (p.v < -0.15) p.gear = -1;
+  else if (electric) p.gear = 1;
+  else {
+    p.gear = Math.max(1, p.gear);
+    // Separate shift thresholds prevent gear hunting at constant speed.
+    if (!p.shift && !hand) {
+      const up = 0.78 + 0.21 * gas;
+      const down = 0.55 + 0.19 * gas;
+      while (p.gear < 6 && speed > scale * ratios[p.gear] * up) p.gear++;
+      while (p.gear > 1 && speed < scale * ratios[p.gear - 1] * down) p.gear--;
+      if (last > 0 && last !== p.gear) p.shift = setup[car][2];
+    }
+  }
+  const range = electric ? scale : p.gear < 0 ? 15 : scale * ratios[p.gear];
+  const revs =
+    (electric ? 0 : 850) +
+    (speed / range) * (electric ? 7500 : 6180) +
+    gas * (hand ? 5100 : 400 + p.drift * 1550);
+  p.rpm = mix(
+    p.rpm,
+    clamp(revs, electric ? 0 : 850, 7650),
+    1 - Math.exp(-dt * (p.shift ? 19 : 10)),
+  );
 }
 // @physics/handling — assisted arcade and slip-based handling share one integrator
 export function drive(
@@ -258,6 +344,7 @@ export function drive(
             80,
         )
       : 1;
+  const [wheelbase, spring, shiftTime, agility] = setup[opts.car];
   const old = p.v,
     sign = Math.sign(old),
     speed = Math.abs(old),
@@ -291,14 +378,30 @@ export function drive(
   }
   p.impact *= Math.exp(-dt * 6);
   p.cool = Math.max(0, p.cool - dt);
+  if (!opts.collisions && (p.hit || p.impact || p.scrape)) clearImpact(p);
+  p.scrape *= Math.exp(-dt * 9);
+  const gas = clamp(input.gas);
+  p.load = mix(p.load, gas, 1 - Math.exp(-dt * (gas > p.load ? 12 : 7)));
+  const cut = shiftTime
+    ? 1 - 0.67 * Math.sin((Math.PI * p.shift) / shiftTime)
+    : 1;
   let a =
-    input.gas *
+    gas *
+      cut *
       (old < -0.3 ? 16 : (32.8 / car.launch) * (1 - 0.5 * clamp(speed / 90))) -
     input.brake * (old > 0.3 ? 15 * tire * (1 - 0.47 * p.drift) : 4.3);
+  const traction = (sim ? 11.8 : 14.6) * car.grip * wet;
+  p.tyreSlip = clamp((a - traction) / Math.max(traction, 1));
+  a = clamp(a, -traction * 1.11, traction);
+  p.brakeLock = clamp((input.brake * 0.98 - wet * 0.7) * clamp(speed / 12));
   if (input.hand) a = -sign * Math.min(speed / dt, 8 - 3 * p.drift);
   const friction =
     0.52 + 0.00035 * speed * speed + Math.abs(p.steer) * speed * 0.032;
   if (!a || sign === Math.sign(a)) a -= sign * Math.min(speed / dt, friction);
+  if (!gas && !input.brake && !input.hand && speed > 0.4)
+    a -= sign * (opts.car === 4 ? 1.35 : 0.39 + (1.03 * p.rpm) / 7650);
+  if (!road.city && speed > 0.45 && !input.hand)
+    a -= 9.81 * Math.sin(road.pitch(p.s)) * Math.cos(p.yaw);
   p.v = clamp(old + a * dt, -13, car.speed / 3.6);
   if (sign * p.v < 0 && speed > 0.08) p.v = 0;
   p.steer = mix(
@@ -309,8 +412,13 @@ export function drive(
   const steer =
     (p.steer * 0.59) /
     (1 + speed * (sim ? 0.064 : 0.072) + speed * speed * 0.00075);
-  const demand = (p.v * Math.tan(steer)) / 2.7;
-  const maxRate = ((sim ? 11 : 17) * Math.sqrt(tire)) / Math.max(7, speed);
+  const demand = (p.v * Math.tan(steer) * agility) / wheelbase;
+  // Friction ellipse. Heavy braking leaves less grip to turn the car.
+  const used = clamp(Math.abs(a) / traction);
+  const corner = Math.sqrt(1 - (sim ? 0.74 : 0.43) * used * used);
+
+  const maxRate =
+    ((sim ? 11 : 17) * Math.sqrt(tire) * corner) / Math.max(7, speed);
   let omega = clamp(demand, -maxRate, maxRate) * (input.hand ? 1.65 : 1);
   const yawLimit = clamp((sim ? 20 : 26) / Math.max(speed, 12), 0.48, 1.48);
   const yawTarget =
@@ -329,6 +437,16 @@ export function drive(
     if (Math.abs(diff) < 0.67)
       omega += clamp(diff * opts.assist * 0.055, -maxRate, maxRate);
   }
+  // A little yaw inertia, bypassed when countersteering to catch a slide.
+  p.yawRate = mix(
+    p.yawRate,
+    omega,
+    1 -
+      Math.exp(
+        -dt * agility * (counter ? 42 : p.drift > 0.1 ? 30 : sim ? 13 : 21),
+      ),
+  );
+  omega = p.yawRate * clamp(speed / 1.5);
   const momentum = Math.hypot(p.v, p.side);
   // Collision spin rotates the chassis under its momentum until grip returns.
   if (Math.abs(p.spin) > 0.001) {
@@ -354,7 +472,10 @@ export function drive(
   }
   p.side = clamp(p.side, -Math.max(12, speed * 0.7), Math.max(12, speed * 0.7));
   p.slip = clamp(
-    Math.abs(p.side) / 6 + (input.hand ? speed / 16 : 0) + p.drift * 0.24,
+    p.tyreSlip * 0.72 +
+      Math.abs(p.side) / 6 +
+      (input.hand ? speed / 16 : 0) +
+      p.drift * 0.24,
   );
   if (p.drift > 0) p.v *= Math.exp(-dt * 0.12 * p.drift * p.slip);
 
@@ -387,16 +508,46 @@ export function drive(
       cs = Math.cos(p.yaw);
     const right = nx * cs - ns * sn,
       front = nx * sn + ns * cs;
-    impact(p, hit, opts.damage, right, -front);
     const tangent = vx * ns - vs * nx;
+    if (opts.collisions) {
+      if (hit > 0.03)
+        p.scrape = Math.max(
+          p.scrape,
+          clamp((Math.abs(tangent) - 3) / 19) * clamp(hit * 6),
+        );
+      // Corner strikes load the leading edge of the panel.
+      const flank = Math.abs(right) > Math.abs(front);
+      impact(
+        p,
+        hit,
+        opts.damage,
+        flank ? Math.sign(right) : clamp(right * 1.8, -0.93, 0.93),
+        flank ? clamp(-front * 2, -0.91, 0.91) : -Math.sign(front),
+        Math.abs(tangent),
+      );
+    }
     const slide =
-      tangent - Math.sign(tangent) * Math.min(Math.abs(tangent), hit * 0.18);
-    const bounce = hit * 0.12 * clamp((hit - 1) / 6);
+      tangent -
+      Math.sign(tangent) *
+        Math.min(Math.abs(tangent), hit * (opts.collisions ? 0.18 : 0));
+    const bounce = opts.collisions
+      ? hit * (0.155 - 0.102 * clamp(hit / 39)) * clamp((hit - 1) / 6)
+      : 0;
     const ux = slide * ns - bounce * nx,
       us = -slide * nx - bounce * ns;
     p.v = ux * sn + us * cs;
     p.side = ux * cs - us * sn;
-    p.spin = clamp(p.spin - right * front * hit * 0.055, -1.65, 1.65);
+    if (opts.collisions)
+      p.spin = clamp(p.spin - right * front * hit * 0.072, -1.65, 1.65);
+    else if (!road.city) {
+      const angle = road.yaw(p.s);
+      const diff = angle - p.yaw;
+      p.yaw +=
+        Math.atan2(
+          Math.sin(diff) * Math.sign(Math.cos(diff)),
+          Math.abs(Math.cos(diff)),
+        ) * clamp(dt * 6);
+    }
     if (!road.city) {
       p.s += us * dt;
       const center = road.x(p.s);
@@ -412,19 +563,21 @@ export function drive(
   p.rearWheel += input.hand
     ? (input.gas * p.rpm * dt) / 102
     : ((p.v * dt) / 0.36) * (1 + p.drift * input.gas * 0.45);
-  p.roll = mix(p.roll, clamp(omega * p.v * 0.005, -0.115, 0.115), dt * 6);
-  p.tilt = mix(p.tilt, clamp((p.v - old) / dt, -19, 19) * 0.004, dt * 5);
-  const gears = [0, 14, 24, 36, 49, 65, 90, 120];
-  p.gear = p.v < -0.15 ? -1 : gears.slice(1).findIndex((n) => speed < n) + 1;
-  p.rpm = mix(
-    p.rpm,
-    clamp(
-      850 +
-        (speed / gears[Math.max(1, p.gear)]) * 5950 +
-        input.gas * (input.hand ? 5100 : 400 + p.drift * 1550),
-      850,
-      7650,
-    ),
-    dt * 9,
+  // Damped suspension integrates longitudinal and lateral weight transfer.
+  const acc = clamp((p.v - old) / dt, -17, 15);
+  const pitch = acc * (opts.car === 2 ? 0.0036 : 0.00255);
+  const roll = clamp(
+    omega * p.v * (opts.car === 2 ? 0.004 : 0.00285),
+    -0.075,
+    0.075,
   );
+  const stiffness = spring * spring,
+    damping = 1.38 * spring;
+  p.pitchRate += ((pitch - p.tilt) * stiffness - p.pitchRate * damping) * dt;
+  p.rollRate += ((roll - p.roll) * stiffness - p.rollRate * damping) * dt;
+  p.tilt = clamp(p.tilt + p.pitchRate * dt, -0.076, 0.076);
+  p.roll = clamp(p.roll + p.rollRate * dt, -0.09, 0.09);
+  p.travelRate += (-p.travel * stiffness * 1.7 - p.travelRate * damping) * dt;
+  p.travel = clamp(p.travel + p.travelRate * dt, -0.044, 0.044);
+  transmission(p, opts.car, gas, input.hand, dt);
 }

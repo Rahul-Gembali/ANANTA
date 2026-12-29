@@ -59,6 +59,8 @@ export function traffic(scene: T.Scene) {
         T.MeshBasicMaterial
       >,
       brake: 0,
+      ghost: false,
+      reaction: 0,
       cross,
       lane,
       x: 0,
@@ -89,9 +91,10 @@ export function traffic(scene: T.Scene) {
     q.s = q.cross ? q.base - q.lane : u;
     q.yaw = (q.cross ? Math.PI / 2 : road.yaw(u)) + (q.d < 0 ? Math.PI : 0);
     q.v = road.city ? 8 : 16;
-    q.side = q.spin = 0;
+    q.side = q.spin = q.reaction = 0;
+    q.ghost = false;
   }
-  const contact = { x: 0, z: 0, deltaV: 0 };
+  const contact = { x: 0, z: 0, deltaV: 0, scrape: 0 };
   function step(
     p: Driver,
     road: Road,
@@ -119,9 +122,23 @@ export function traffic(scene: T.Scene) {
       const err = (q.cross ? q.base - q.s : q.x - centerline) - q.lane;
       const target = axis + (q.d < 0 ? Math.PI : 0);
       const angle = q.yaw - target;
-      q.yaw += (q.spin - 4 * Math.atan2(Math.sin(angle), Math.cos(angle))) * dt;
+      // Let a struck car coast briefly before its lane controller steers back.
+      q.reaction = Math.max(0, q.reaction - dt);
+      const control = 1 - clamp(q.reaction / 0.45);
+      const turn = q.spin * dt,
+        c = Math.cos(turn),
+        s = Math.sin(turn);
+      const speed = q.v * c + q.side * s;
+      q.side = q.side * c - q.v * s;
+      q.v = speed;
+      q.yaw +=
+        (q.spin - control * 4 * Math.atan2(Math.sin(angle), Math.cos(angle))) *
+        dt;
       q.spin *= Math.exp(-3 * dt);
-      q.side += (-err * q.d * 5 - q.side * 4.8) * dt;
+      q.side +=
+        (control * clamp(-err * q.d * 5, -12, 12) -
+          q.side * (1.9 + 2.9 * control)) *
+        dt;
       for (const a of fleet)
         if (
           a !== q &&
@@ -142,7 +159,13 @@ export function traffic(scene: T.Scene) {
       const lateral = q.cross
         ? q.base - p.s
         : p.x - (road.city ? q.base : road.x(p.s));
-      if (Math.abs(lateral - q.lane) < 1.95 && gap > 0 && gap < 52) {
+      if (
+        o.collisions &&
+        !q.ghost &&
+        Math.abs(lateral - q.lane) < 1.95 &&
+        gap > 0 &&
+        gap < 52
+      ) {
         const leader = Math.max(0, p.v * Math.cos(p.yaw - target));
         goal = Math.min(
           goal,
@@ -150,7 +173,9 @@ export function traffic(scene: T.Scene) {
           Math.sqrt(Math.max(0, leader ** 2 + 16 * (gap - 6))),
         );
       }
-      q.brake = goal < q.v - 0.8 ? 0.32 : Math.max(0, q.brake - dt);
+      if (q.reaction > 0) goal = Math.min(goal, Math.max(0, q.v - 3));
+      q.brake =
+        q.reaction > 0 || goal < q.v - 0.8 ? 0.32 : Math.max(0, q.brake - dt);
       q.v += clamp(goal - q.v, -10 * dt, 3.8 * dt);
       q.x += dt * (Math.sin(q.yaw) * q.v + Math.cos(q.yaw) * q.side);
       q.s += dt * (Math.cos(q.yaw) * q.v - Math.sin(q.yaw) * q.side);
@@ -158,13 +183,30 @@ export function traffic(scene: T.Scene) {
     // Two passes for multi-car contacts. Damage feedback has its own timer.
     let strongest = 0,
       hx = 0,
-      hz = 0;
+      hz = 0,
+      scrape = 0;
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < count; i++) {
         const q = fleet[i];
         for (let j = i + 1; j < count; j++) {
           const b = fleet[j];
-          resolve(q, trafficHulls[q.id], b, trafficHulls[b.id]);
+          const closing = resolve(q, trafficHulls[q.id], b, trafficHulls[b.id]);
+          if (closing > 4)
+            q.reaction = b.reaction = clamp(closing * 0.023, 0.16, 0.8);
+        }
+        // Wait for an overlapping car to clear on re-enable. Never eject the player.
+        if (!o.collisions || q.ghost) {
+          q.ghost =
+            resolve(
+              p,
+              playerHulls[o.car],
+              q,
+              trafficHulls[q.id],
+              undefined,
+              undefined,
+              true,
+            ) > 0;
+          continue;
         }
         const hit = resolve(
           p,
@@ -174,15 +216,21 @@ export function traffic(scene: T.Scene) {
           road,
           contact,
         );
-        if (hit > 1.25) q.brake = 0.8;
+        if (hit > 1.25) {
+          q.brake = 0.8;
+          q.reaction = clamp(hit * 0.027, 0.15, 0.88);
+          if (contact.scrape > 4)
+            p.scrape = Math.max(p.scrape, clamp(contact.scrape / 22));
+        }
         if (hit > 0 && contact.deltaV > strongest) {
           strongest = contact.deltaV;
           hx = contact.x;
           hz = contact.z;
+          scrape = contact.scrape;
         }
       }
     }
-    if (strongest > 1.25) impact(p, strongest, o.damage, hx, hz);
+    if (strongest > 1.25) impact(p, strongest, o.damage, hx, hz, scrape);
   }
   function pool(id, obj, tier) {
     const key = id + 10 * tier;

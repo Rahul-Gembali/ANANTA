@@ -36,6 +36,12 @@ Grand Tour streams 80 m road sections in both directions. The first landscape ch
 
 **Touch** — Hold GAS or BRAKE, use the arrows or tilt on supported devices, drag the view and pinch to zoom. Hold BRAKE after stopping to reverse. Use the top buttons for routes, weather, views, recovery, settings, fullscreen and pause. Landscape mode gives more room for controls.
 
+**Crash controls** — Open Settings → Driving. Turn off **Crash physics** to pass through moving traffic. The road boundaries still constrain your car without a crash rebound. When you switch collisions back on, overlapping vehicles must clear before they can hit you. With crashes on, disable **Vehicle damage** to keep impact forces but hide existing dents and prevent new damage. Select **Repair vehicle** in Pause or press T to permanently clear dents.
+
+**Handling** — The five cars have different steering responses and suspension settings. Hard braking reduces available cornering grip. Wet roads extend stopping distances when weather grip is on. The four combustion cars briefly cut torque during shifts. The Vajra E uses a single forward ratio and stronger lift-off braking.
+
+**Audio** — Each car uses a synthesized motor sound. The mix follows engine load, gear changes, passing traffic, wind, rain and tyre slip. Adjust **Impacts and scrapes** under Sound to change crash volume independently.
+
 **Drifting** — At 30 km/h or more, steer into a bend and tap BRAKE. Release BRAKE and apply GAS while steering to sustain the slide. Steer briefly in the opposite direction to straighten out. Use E-BRK for a sharper turn. The HUD shows your slip angle during a drift. You can disable **Brake + turn to drift** in Settings and keep using the handbrake.
 
 **Standard gamepad** — Use left stick and triggers, X for the handbrake, A to start or cycle views, B to recover, Start to pause, and shoulder buttons for indicators. Standard mappings and device permissions vary.

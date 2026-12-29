@@ -30,26 +30,55 @@ export function deform(v: T.Vector3, dents: Dent[], halfLength: number) {
   const { x, y, z } = v;
   const height = fade((y + 0.02) / 0.34) * fade((1.35 - y) / 0.53);
   if (!height) return;
+  let ridge = 0;
   let dx = 0,
     dz = 0;
   for (const d of dents) {
     const along = d.side ? z / halfLength : x;
-    const range = d.side ? 0.59 : 0.99;
+    const range = d.side ? 0.32 + 0.3 * d.depth : 0.56 + 0.49 * d.depth;
     const weight =
       fade(1 - Math.abs(along - d.along) / range) * height * d.depth;
     if (d.side) {
       const sill = fade((Math.abs(z) - 0.78) / 0.42) * fade((0.82 - y) / 0.28);
+      const crease = fade(
+        1 - Math.abs(y - 0.58 - 0.08 * (along - d.along)) / 0.24,
+      );
       dx -=
-        d.sign * weight * fade((x * d.sign - 0.53) / 0.49) * (1 - sill) * 0.115;
+        d.sign *
+        weight *
+        fade((x * d.sign - 0.53) / 0.49) *
+        (1 - sill) *
+        (0.087 + 0.06 * crease);
     } else {
       // Keep the axle, tyres and cabin fixed. Bend the whole bumper stack together.
-      const limit = halfLength - 0.57;
-      dz -= d.sign * weight * fade((z * d.sign - limit) / 0.56) * 0.205;
+      const distance = halfLength - z * d.sign;
+      const crush = fade((0.69 - distance) / 0.67);
+      // One shallow fold runs across the struck section of the bonnet or deck.
+      const fold = fade(
+        1 - Math.abs(distance - 0.34 - (along - d.along) * 0.09) / 0.29,
+      );
+      ridge +=
+        weight *
+        d.depth *
+        fold *
+        fade((y - 0.53) / 0.31) *
+        (d.sign < 0 ? 0.098 : 0.064);
+      dz -=
+        d.sign *
+        weight *
+        crush *
+        (0.19 + 0.042 * fade(1 - Math.abs(y - 0.55) / 0.29));
     }
   }
   dx = Math.max(-0.135, Math.min(0.135, dx));
   dz = Math.max(-0.235, Math.min(0.235, dz));
-  v.set(x + dx, y + (Math.abs(dz) + Math.abs(dx)) * (y - 0.47) * 0.43, z + dz);
+  v.set(
+    x + dx,
+    y +
+      Math.min(0.1, ridge) +
+      (Math.abs(dz) + Math.abs(dx)) * (y - 0.47) * 0.43,
+    z + dz,
+  );
 }
 // Convert each part to the same body coordinates, including lamp ribbons,
 // bumper inserts and plates. Shared library meshes remain immutable.
@@ -64,6 +93,8 @@ export function panels(body: T.Group, halfLength: number) {
     }
   >();
   const point = new T.Vector3();
+  const plate = body.getObjectByName("plateMount");
+  const anchor = plate?.position.clone();
   let previous: Dent[] = [];
   return (dents: Dent[]) => {
     if (
@@ -80,11 +111,23 @@ export function panels(body: T.Group, halfLength: number) {
     )
       return;
     previous = dents.map((d) => ({ ...d }));
+    // The decal and its backing are a rigid piece on two bumper brackets.
+    if (plate) {
+      const left = anchor.clone(),
+        right = anchor.clone();
+      left.x -= 0.28;
+      right.x += 0.28;
+      deform(left, dents, halfLength);
+      deform(right, dents, halfLength);
+      plate.position.copy(anchor);
+      plate.position.z += (left.z - anchor.z + (right.z - anchor.z)) * 0.43;
+      plate.rotation.y = Math.atan2(left.z - right.z, 0.56) * 0.86;
+    }
     if (!rest.size) {
       body.updateWorldMatrix(true, true);
       const inv = body.matrixWorld.clone().invert();
       body.traverse((obj) => {
-        if (!(obj instanceof T.Mesh)) return;
+        if (!(obj instanceof T.Mesh) || obj.parent === plate) return;
         const local = inv.clone().multiply(obj.matrixWorld);
         const g = obj.geometry;
         if (
@@ -111,9 +154,9 @@ export function panels(body: T.Group, halfLength: number) {
       if (dents.length) {
         for (let i = 0; i < p.count; i++) {
           point.fromBufferAttribute(p, i).applyMatrix4(r.local);
-          const { x, z } = point;
+          const { x, y, z } = point;
           deform(point, dents, halfLength);
-          if (point.x === x && point.z === z) continue;
+          if (point.x === x && point.z === z && point.y === y) continue;
           changed = true;
           point.applyMatrix4(r.inverse);
           p.setXYZ(i, point.x, point.y, point.z);

@@ -150,15 +150,19 @@ export function concept(
       0.045,
     );
   }
-  box(body, dark, 0, 0.452, 2.172, 0.565, 0.151, 0.035);
+  const plate = new T.Group();
+  plate.name = "plateMount";
+  plate.position.set(0, 0.452, 2.172);
+  body.add(plate);
+  box(plate, dark, 0, 0, 0, 0.565, 0.151, 0.035);
   decal(
-    body,
+    plate,
     "RJ 14  AA  0001",
     0.52,
     0.118,
     0,
-    0.452,
-    2.192,
+    0,
+    0.02,
     "#f4f1e7",
     "#13141a",
     83,

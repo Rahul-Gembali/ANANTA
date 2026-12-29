@@ -250,7 +250,9 @@ export function interfaceFor(o: typeof defaults) {
         row("Traffic density", "traffic", null, 0, 10) +
         row("Traffic speed km/h", "trafficSpeed", null, 30, 120) +
         row("City highway exits", "cityExit") +
-        row("Damage", "damage") +
+        row("Crash physics", "collisions") +
+        row("Vehicle damage", "damage") +
+        "<p>Crash physics off lets you drive through traffic. Road edges still keep you on the route. Turn off vehicle damage to hide dents and prevent new ones. Repair clears existing damage.</p>" +
         row("Automatic lights", "autoLights") +
         row("Touch control size", "touchSize", null, 75, 110) +
         row("Steering input", "steer", ["Buttons", "Tilt"]) +
@@ -287,6 +289,7 @@ export function interfaceFor(o: typeof defaults) {
         row("Engine", "volumeMotor") +
         row("Ambience", "volumeWorld") +
         row("Tires", "volumeTyre") +
+        row("Impacts and scrapes", "volumeCrash") +
         row("Mute", "mute") +
         "<h4>Drive preset</h4>" +
         b("save", "Save current preset") +

@@ -33,7 +33,7 @@ export const trafficHulls = [
 
 // Minimum separating axis of two oriented rectangles. Never suppress separation
 // on a damage cooldown. The return value is closing speed along the normal.
-export type Contact = { x: number; z: number; deltaV: number };
+export type Contact = { x: number; z: number; deltaV: number; scrape?: number };
 export function resolve(
   a: Body,
   ha: Hull,
@@ -41,6 +41,7 @@ export function resolve(
   hb: Hull,
   road?: Road,
   hit?: Contact,
+  overlapOnly = false,
 ) {
   const dx = b.x - a.x,
     ds = b.s - a.s;
@@ -72,6 +73,7 @@ export function resolve(
       nz = z * (distance < 0 ? -1 : 1);
     }
   }
+  if (overlapOnly) return depth;
   const vaX = a.v * ax + a.side * az,
     vaS = a.v * az - a.side * ax;
   const vbX = b.v * bx + b.side * bz,
@@ -121,9 +123,11 @@ export function resolve(
   b.x += nx * (depth + 0.002 - push);
   b.s += nz * (depth + 0.002 - push);
   if (closing <= 0) return 0;
+  // Low speed contacts settle. At high speed more energy goes into crush.
+  const rebound =
+    (0.155 - 0.096 * clamp((closing - 10) / 36)) * clamp((closing - 1) / 8);
   const impulse =
-    (closing * (1 + 0.115 * clamp((closing - 1) / 10))) /
-    (inv + ia * an * an + ib * bn * bn);
+    (closing * (1 + rebound)) / (inv + ia * an * an + ib * bn * bn);
   const tangent =
     (vaX - vbX) * tx +
     (vaS - vbS) * ts +
@@ -153,7 +157,8 @@ export function resolve(
     hit.z = lateralHit
       ? clamp(-(rx * ax + rs * az) / ha.halfLength, -0.96, 0.96)
       : -Math.sign(front);
-    hit.deltaV = impulse / ha.mass;
+    hit.deltaV = Math.hypot(impulse, shear) / ha.mass;
+    hit.scrape = Math.abs(tangent);
   }
   return closing;
 }

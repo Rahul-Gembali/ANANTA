@@ -1,3 +1,4 @@
+import { fragments } from "./fragments";
 import { skidMarks } from "./skids";
 import { showers } from "./showers";
 import { meter } from "./meter";
@@ -19,6 +20,7 @@ import { T, V, clean } from "./mesh";
 import {
   Road,
   initial,
+  clearImpact,
   drive,
   clamp,
   mix,
@@ -122,6 +124,7 @@ async function run() {
     atm = sky(scene, software),
     fleet = traffic(scene),
     fx = effects(scene),
+    debris = fragments(scene),
     tracks = skidMarks(scene),
     smoke = tyreSmoke(scene);
   const drawOcean = ocean(scene, renderer, land.water, atm);
@@ -240,6 +243,7 @@ async function run() {
     land.reset();
     fleet.reset();
     fx.reset();
+    debris.reset();
     tracks.reset();
     smoke.reset();
     clear();
@@ -262,6 +266,7 @@ async function run() {
   }
   function recover() {
     fx.reset();
+    debris.reset();
     tracks.reset();
     smoke.reset();
     const dist = p.dist,
@@ -361,7 +366,8 @@ async function run() {
     if (a === "repair") {
       p.damage = 0;
       p.dents = [];
-      p.cool = 0;
+      clearImpact(p);
+      debris.reset();
       notify("Vehicle repaired");
     }
     if (a === "lights") {
@@ -420,6 +426,7 @@ async function run() {
         : field.type === "range"
           ? +field.value
           : field.value;
+    if (k === "collisions" && !o.collisions) clearImpact(p);
     if (k === "solo" && o.solo) fleet.reset();
     if (k === "autoLights") lightOverride = null;
     const out = $("#out" + k);
@@ -683,6 +690,15 @@ async function run() {
       inside = play && (which === 1 || which === 5);
     const lights = lightsOn();
 
+    debris.update(
+      p,
+      road,
+      o.car,
+      active ? dt : 0,
+      ox,
+      os,
+      play && o.damage && o.collisions,
+    );
     if (active) tracks.draw(ox, os);
     if (active) fx.update(p, road, dt, ox, os, w, lights);
     player.update(
@@ -692,8 +708,9 @@ async function run() {
       Math.sin(t * 7) > 0 ? signal : 0,
       inside,
       low && !play,
+      o.damage && o.collisions,
     );
-    audio.play(p, o, input.gas, inside, down("KeyH"), active);
+    audio.play(p, mode, input.gas, inside, down("KeyH"), active, fleet.fleet);
     if (!play) {
       const tall = width / height < 1.02;
       cam.fov = tall ? 43 : 33;

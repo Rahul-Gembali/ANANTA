@@ -8,8 +8,9 @@ Search the exact symbol or marker in the indicated module. Start with the smalle
 | Curve, height, lanes, city limits | src/drive.ts | Road, biome |
 | Brake and handbrake drifts, throttle and countersteering | src/drive.ts | @physics/drift |
 | Rear tyre marks | src/skids.ts | skidMarks |
+| Impact sparks and fragments | src/fragments.ts | fragments |
 | Localized dents, panel deformation and repair | src/damage.ts | addDent, deform, panels |
-| Acceleration, grip, collision response | src/drive.ts | drive, impact |
+| Acceleration, grip, collision response | src/drive.ts | drive, transmission, impact, clearImpact |
 | Car panels, wheels, glass, lamps | src/car.ts | vehicle, @vehicle/body, @vehicle/greenhouse |
 | City architecture, palm trees, highway, materials | src/world.ts | cityCell, palm, asphaltMat, create |
 | Curved streets, waypoint selection and monuments | src/districts.ts, src/landmarks.ts | avenuePath, onAvenue, waypoint, plaza, temple, stop |
@@ -36,7 +37,7 @@ Search the exact symbol or marker in the indicated module. Start with the smalle
 | Imported traffic meshes and lights | src/fleetModels.ts | loadFleet, lens, fleetCar, sportsCar |
 | Paint and local reflections | src/paint.ts | paintProbe |
 | Headlight pools and spray | src/effects.ts | effects |
-| Engine, wind, tires, horn | src/sound.ts | sound, play |
+| Drivetrain, tyres, weather, passing cars, impacts | src/sound.ts | sound, play |
 | Brand colour and layouts | src/style.css | --orange, #selection, footer |
 | Loading artwork, progress and transition | index.html, src/launch/, src/style.css, src/main.ts, bundle.mjs | #load, stage, reveal |
 | Icons and menu choices | src/icons.ts, src/ui.ts | icon, interfaceFor, show |

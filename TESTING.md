@@ -45,3 +45,9 @@ Run `npm run dev` and use another shell for `python test/stream.py`. Set `DEV_UR
 Run `python test/benchmark.py` following a production build for the short synchronized WebGL benchmark. An optional file path selects another portable build. See [measurement details](PERFORMANCE.md). Test repeatability with no other renders in progress. Separately, test a long drive on a physical device. The on-screen timing includes the browser's normal frame scheduling.
 
 Use the top fullscreen button in a supported browser. Rotate to portrait and landscape, check the seven top controls and verify touch acceleration. Reload from a highway with an older three-car save and verify Ananta City is selected. Try both added sports cars, including the driver and passenger views.
+
+## Crash controls and sound
+
+Run `python test/audio.py` with the Vite development server running. Set GAME_URL if the local server uses a different port. The test uses Chromium's offline audio rendering to check five motor profiles, stereo direction, clipping, the crash switch and mute.
+
+For a manual check, leave Solo drive off. Switch Crash physics off, drive through a car and switch it on while overlapping. The vehicles should separate by driving apart. Next, disable Vehicle damage and make contact. The impact should move the cars and leave no new dents. Enable damage, hit the rear corner, then repair it. Confirm that the plate and mount remain together and all damage clears.

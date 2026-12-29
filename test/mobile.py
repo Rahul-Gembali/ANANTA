@@ -39,6 +39,8 @@ with sync_playwright() as pw:
         print("Entered and left fullscreen",flush=True)
     tap("settings")
     page.locator("[data-set=solo]").check()
+    page.locator("[data-set=collisions]").uncheck()
+    assert page.locator("[data-set=damage]").is_checked()
     tap("close")
     page.wait_for_function("document.querySelector('#meter').textContent.match(/[0-9] FPS.*[0-9] ms.*MB/)",polling=250)
     print(page.locator("#meter").text_content(),flush=True)
@@ -51,6 +53,8 @@ with sync_playwright() as pw:
     assert page.locator("#car").text_content() == "Agni RS"
     tap("settings")
     assert page.locator("[data-set=solo]").is_checked()
+    assert not page.locator("[data-set=collisions]").is_checked()
+    assert page.locator("[data-set=damage]").is_checked()
     assert not errors, errors
     print("Portrait touch controls, saved paint migration, vehicle selection and city reload passed.")
     browser.close()

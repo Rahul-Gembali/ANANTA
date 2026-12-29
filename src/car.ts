@@ -558,10 +558,25 @@ export function vehicle(id, paintIndex) {
     beams.push(beam);
   }
   const updatePanels = panels(body, playerHulls[id].halfLength);
-  function update(p, brake, lights, blink, interior, cheap = false) {
+  function update(
+    p,
+    brake,
+    lights,
+    blink,
+    interior,
+    cheap = false,
+    showDamage = true,
+  ) {
     body.rotation.z = p.roll * (1 - 0.5 * p.drift);
     body.rotation.x = p.tilt;
-    body.position.y = Math.sin(p.wheel * 0.53) * 0.004;
+    // The imported shells have baked wheels, so keep their travel small.
+    if (id >= 3) {
+      body.rotation.z *= 0.35;
+      body.rotation.x *= 0.32;
+    }
+    body.position.y =
+      p.travel * (id >= 3 ? 0.3 : 1) +
+      Math.sin(p.wheel * 0.53) * 0.002 * Math.min(1, Math.abs(p.v) / 12);
     cabin.visible = !interior;
     // Imported supercars have a continuous glass roof and body shell.
     // Use the interior dashboard without obstructing the driver's sightline.
@@ -580,7 +595,7 @@ export function vehicle(id, paintIndex) {
       ),
     );
     for (let b of beams) b.intensity = lights && !cheap ? 292 : 0;
-    updatePanels(p.dents);
+    updatePanels(showDamage ? p.dents : []);
   }
   root.traverse((child: any) => {
     child.userData.hero = true;
