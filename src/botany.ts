@@ -9,6 +9,8 @@ import {
   modelWorldMatrix,
   vec4,
   normalWorld,
+  mix,
+  uv,
   cameraPosition,
   uniform,
   texture,
@@ -119,6 +121,17 @@ export function botany(seed: number) {
   );
   const leaves = foliageMaterial(sprig),
     pine = foliageMaterial(surface("pine_sapling_small"));
+  // Frost gathers on upper needles. Preserve the source cutout for fine twigs.
+  const needles = texture(surface("pine_sapling_small"));
+  const coating = positionWorld.y
+    .mul(0.013)
+    .add(uv().y.mul(0.66))
+    .add(needles.g.mul(1.4))
+    .smoothstep(0.47, 1.05);
+  pine.colorNode = vec4(
+    mix(needles.rgb.mul(0.63), vec3(0.77, 0.86, 0.92), coating),
+    needles.a,
+  );
   const frond = foliageMaterial(surface("fern_02")),
     small = foliageMaterial(surface("shrub_03"));
   // Use distance from the driving camera even in a reflection pass.

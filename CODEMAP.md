@@ -13,6 +13,9 @@ Search the exact symbol or marker in the indicated module. Start with the smalle
 | Acceleration, grip, collision response | src/drive.ts | drive, transmission, impact, clearImpact |
 | Car panels, wheels, glass, lamps | src/car.ts | vehicle, @vehicle/body, @vehicle/greenhouse |
 | City architecture, palm trees, highway, materials | src/world.ts | cityCell, palm, asphaltMat, create |
+| Ring, feeders, ramps and recovery | src/districts.ts, src/perimeter.ts | cityRoad, cityExitAt, cityRecovery, feeder, perimeter |
+| Heritage boulevard | src/monuments.ts, src/heritage.ts | charminar, fort, indiaGate, gate |
+| Alpine terrain and precipitation | src/alpine.ts, src/drive.ts, src/showers.ts, src/botany.ts | alpine, peaks, snowStrength, showers, pine |
 | Curved streets, waypoint selection and monuments | src/districts.ts, src/landmarks.ts | avenuePath, onAvenue, waypoint, plaza, temple, stop |
 | Plant and rock clearance | src/planting.ts | plantRadius, setback, cityPlant |
 | Shared draws, distance tiers and compressed attributes | src/instances.ts, src/packing.ts | Instances, indexCorners, compact |
@@ -48,7 +51,7 @@ Search the exact symbol or marker in the indicated module. Start with the smalle
 
 ## Implementation notes
 
-Distances use metres. Simulation time uses seconds. Route progress s increases along negative Z. Vehicle orientation uses yaw in radians. The fixed update is 10 ms. The player and nearby traffic keep absolute coordinates. Drawing subtracts the nearest 500 m grid origin. Highway chunks are 80 m long. City blocks use a 112 m grid. Seed-based placement regenerates previously visited geometry. Materials shared across chunks carry userData.keep. Dispose unshared resources when replacing the vehicle or switching routes.
+Distances use metres. Simulation time uses seconds. Route progress s increases along negative Z. Vehicle orientation uses yaw in radians. The fixed update is 10 ms. The player and nearby traffic keep absolute coordinates. Drawing subtracts the nearest 500 m grid origin. Highway chunks are 80 m long. City blocks use a 112 m grid with curved cross streets. The 528 m radius ring streams in four quarters. Ramps switch scenes at 592 m. Seed-based placement regenerates previously visited geometry. Materials shared across chunks carry userData.keep. Dispose unshared resources when replacing the vehicle or switching routes.
 
 ## Editing with multiple tools
 

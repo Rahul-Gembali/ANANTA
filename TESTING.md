@@ -7,7 +7,7 @@ Run `npm run build` for a type check and portable build. To smoke-test a new ver
 1. Cycle cars and paint. Confirm the selected model changes. Start driving.
 2. Accelerate, steer, brake, reverse and recover. Verify a collision affects body condition and T restores it.
 3. Open the camera menu, cycle all views and test dragging on the canvas. Try cockpit view with midnight rain and wipers.
-4. Press J. Drive through the city, turn at a crossing and return to the central boulevard to leave the city.
+4. Press J. Verify Charminar and the Sun Temple flank the approach to India Gate, followed by the Jaipur gateway. Use a side street to join the ring, drive both directions, recover on a curve and try the four exits. North should remember the last highway. East, south and west should load Western Ghats, Grand Tour and Konkan Coast respectively. Confirm Auto highway exits can keep the car in the city.
 5. Try each route. Turn on Solo drive. Verify that moving traffic and parked autos disappear. Turn Solo off and check the previous traffic density returns. Disable damage and shadows separately.
 6. Save a custom drive in Settings. Make a change, load the preset and reload the page. Check that the saved preferences survived.
 7. Repeat with the WebGL path and with a WebGPU-capable secure context. Confirm the selected backend in Settings. Inspect portrait and landscape controls.
@@ -51,3 +51,7 @@ Use the top fullscreen button in a supported browser. Rotate to portrait and lan
 Run `python test/audio.py` with the Vite development server running. Set GAME_URL if the local server uses a different port. The test uses Chromium's offline audio rendering to check five motor profiles, stereo direction, clipping, the crash switch and mute.
 
 For a manual check, leave Solo drive off. Switch Crash physics off, drive through a car and switch it on while overlapping. The vehicles should separate by driving apart. Next, disable Vehicle damage and make contact. The impact should move the cars and leave no new dents. Enable damage, hit the rear corner, then repair it. Confirm that the plate and mount remain together and all damage clears.
+
+## Snow Pass
+
+Choose Snow Pass and Clear. Compare the lower rocky slopes and snowier upper slopes. Turn Snow Pass flurries off and on, then select Snow. Change wind and precipitation. Check that flakes drift during camera turns and pass behind the car. Rain should restore rain streaks. On Grand Tour with the default seed, compare the approach, centre and departure at 4.46, 5.00 and 5.86 km.

@@ -1,3 +1,4 @@
+import { peaks } from "./alpine";
 import { img } from "./assets";
 import { T, canvas, tex, place, basic, V } from "./mesh";
 import { random, clamp, mix } from "./drive.ts";
@@ -88,6 +89,7 @@ export function sky(scene: T.Scene, software = false) {
     const sig = [
       Math.round(t * 18),
       o.weather,
+      o.alpine,
       o.fog,
       garage,
       o.reflect,
@@ -117,6 +119,15 @@ export function sky(scene: T.Scene, software = false) {
           o.weather === "Storm" ? 0.94 : 0.78,
         ),
       );
+    if (o.alpine && !night) {
+      const snowSky = ["#263e6a", "#78abc9", "#d8e4e9", "#f9fbff", "#96bddb"];
+      pal = pal.map((tone, i) =>
+        tone.lerp(
+          C(snowSky[i]).multiplyScalar(0.25 + 0.75 * light),
+          0.57 * o.alpine,
+        ),
+      );
+    }
     let ctx = c.getContext("2d"),
       rand = random(17256);
     const Y = (el: number) => 512 - (el / Math.PI) * 1024,
@@ -216,6 +227,13 @@ export function sky(scene: T.Scene, software = false) {
         );
         ctx.fill();
       }
+    }
+    if (o.alpine) {
+      ctx.save();
+      ctx.globalAlpha =
+        o.alpine * (rainy ? 0.56 : 0.84) * (0.27 + 0.73 * light);
+      ctx.drawImage(peaks(), 0, 397, 3072, 139);
+      ctx.restore();
     }
     // distant mountain silhouettes at different depths
     for (let k = 0; k < 4; k++) {

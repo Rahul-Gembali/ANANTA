@@ -11,7 +11,7 @@ const desc = [
   "Sea cliffs, palms and open highway",
   "High passes, cut rock and tunnels",
   "Tree-lined roads through the hills",
-  "Temple roads, heritage markets and modern districts",
+  "Heritage boulevard, Jaipur markets and outer ring road",
   "Golden dunes and wide skies",
   "Snowfields and alpine pines",
   "A continuous tour through five landscapes",
@@ -229,6 +229,7 @@ export function interfaceFor(o: typeof defaults) {
           "Dynamic",
         ]) +
         row("Precipitation", "weatherIntensity") +
+        row("Snow Pass flurries", "mountainSnow") +
         row("Wind", "wind") +
         row("Road wetness", "wetness") +
         row("Mist density", "fog") +
@@ -246,10 +247,10 @@ export function interfaceFor(o: typeof defaults) {
         row("Handling", "physics", ["Arcade", "Semi-realistic"]) +
         row("Brake + turn to drift", "brakeDrift") +
         row("Steering response", "steerSpeed") +
-        row("Highway assist", "assist") +
+        row("Highway & ring assist", "assist") +
         row("Traffic density", "traffic", null, 0, 10) +
         row("Traffic speed km/h", "trafficSpeed", null, 30, 120) +
-        row("City highway exits", "cityExit") +
+        row("Auto highway exits", "cityExit") +
         row("Crash physics", "collisions") +
         row("Vehicle damage", "damage") +
         "<p>Crash physics off lets you drive through traffic. Road edges still keep you on the route. Turn off vehicle damage to hide dents and prevent new ones. Repair clears existing damage.</p>" +
@@ -319,7 +320,7 @@ export function interfaceFor(o: typeof defaults) {
               '<div class="keys">' + v[0] + "<kbd>" + v[1] + "</kbd></div>",
           )
           .join("") +
-        "<p>At 30 km/h or faster, steer and tap BRAKE to drift. Switch to GAS to hold the slide, or steer the other way to straighten. E-BRK gives a sharper slide.</p><p>On touchscreens, hold GAS or BRAKE and steer with the arrows. Drag the view to orbit. Pinch to zoom. Hold BRAKE after stopping to reverse. In the city, turn at any junction. Drive north on the central boulevard for the previous highway or south for Grand Tour.</p><p>Standard gamepad · triggers for pedals, left stick to steer, A to start or cycle camera, X for handbrake, B to recover and Start to pause.</p>";
+        "<p>At 30 km/h or faster, steer and tap BRAKE to drift. Switch to GAS to hold the slide, or steer the other way to straighten. E-BRK gives a sharper slide.</p><p>On touchscreens, hold GAS or BRAKE and steer with the arrows. Drag the view to orbit. Pinch to zoom. Hold BRAKE after stopping to reverse. Every city street reaches the outer ring. Take the north exit for your last highway, east for Western Ghats, south for Grand Tour or west for Konkan Coast.</p><p>Standard gamepad · triggers for pedals, left stick to steer, A to start or cycle camera, X for handbrake, B to recover and Start to pause.</p>";
     $("#panel").innerHTML = html;
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;

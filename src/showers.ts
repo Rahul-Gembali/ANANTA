@@ -1,4 +1,4 @@
-import { T, V } from "./mesh";
+import { T, V, tex, canvas } from "./mesh";
 import { clamp, random } from "./drive.ts";
 
 // One transparent draw on the driving camera. Camera-relative wrapping
@@ -44,6 +44,20 @@ export function showers(scene: T.Scene) {
     toneMapped: false,
   });
   mat.forceSinglePass = true;
+  const flake = mat.clone();
+  flake.map = tex(
+    canvas(32, 32, (c) => {
+      const grad = c.createRadialGradient(16, 16, 1, 16, 16, 16);
+      grad.addColorStop(0, "#fff");
+      grad.addColorStop(0.5, "#ffffffeb");
+      grad.addColorStop(1, "#ffffff00");
+      c.fillStyle = grad;
+      c.fillRect(0, 0, 32, 32);
+    }),
+  );
+  const coords = new Float32Array(count * 8);
+  for (let i = 0; i < count; i++) coords.set([0, 0, 1, 0, 0, 1, 1, 1], i * 8);
+  g.setAttribute("uv", new T.BufferAttribute(coords, 2));
   const mesh = new T.Mesh(g, mat);
   mesh.visible = false;
   mesh.layers.set(1);
@@ -68,8 +82,10 @@ export function showers(scene: T.Scene) {
     lights,
   ) => {
     const storm = mode.weather === "Storm";
+    const snow = mode.weather === "Snow" || mode.flurry > 0;
+    mesh.material = snow ? flake : mat;
     mesh.visible =
-      (storm || mode.weather === "Rain") && mode.weatherIntensity > 0;
+      (snow || storm || mode.weather === "Rain") && mode.weatherIntensity > 0;
     if (!mesh.visible) return;
     const speed = Math.abs(p.v);
     const wind = (0.4 + 0.057 * mode.wind) * (storm ? 1.7 : 1);
@@ -77,12 +93,14 @@ export function showers(scene: T.Scene) {
     const eye = camera.position;
     mesh.position.copy(eye);
     camera.getWorldDirection(forward);
+    const right = V().setFromMatrixColumn(camera.matrixWorld, 0);
+    const up = V().setFromMatrixColumn(camera.matrixWorld, 1);
     const vx = p.v * Math.sin(p.yaw) + p.side * Math.cos(p.yaw);
     const vz = -p.v * Math.cos(p.yaw) + p.side * Math.sin(p.yaw);
     const total = Math.round(
       (count *
         (low || mode.mobile ? (camera.aspect < 0.8 ? 0.94 : 0.69) : 1) *
-        (storm ? 1 : 0.8) *
+        (storm || snow ? 1 : 0.8) *
         mode.weatherIntensity) /
         100,
     );
@@ -92,9 +110,19 @@ export function showers(scene: T.Scene) {
       // Spend more of the same particle budget close to the lens.
       const radius = q.near ? 8 : 16,
         halfHeight = q.near ? 7 : 11;
-      const x = wrap(q.x + windDistance * q.flow - eye.x - ox, radius * 2);
-      const y = wrap(q.y - t * q.fall - eye.y, halfHeight * 2);
-      const z = wrap(q.z + windDistance * 0.21 - eye.z + os, radius * 2);
+      const flutter = snow ? Math.sin(t * q.flow * 1.7 + q.y) * 0.48 : 0;
+      const x = wrap(
+        flutter + q.x + windDistance * q.flow - eye.x - ox,
+        radius * 2,
+      );
+      const y = wrap(
+        q.y - t * q.fall * (snow ? 0.152 : 1) - eye.y,
+        halfHeight * 2,
+      );
+      const z = wrap(
+        q.z - flutter * 0.57 + windDistance * 0.21 - eye.z + os,
+        radius * 2,
+      );
       ray.set(x, y, z);
       const depth = ray.dot(forward);
       if (depth < (inside ? 1.1 : 0.55) || ray.lengthSq() > radius * radius)
@@ -110,6 +138,31 @@ export function showers(scene: T.Scene) {
         depth > 4 &&
         Math.abs(x * Math.cos(p.yaw) + z * Math.sin(p.yaw)) < 3;
       const alpha = q.light * fade * (storm ? 1.1 : 0.91) * (inBeam ? 1.5 : 1);
+      if (snow) {
+        const radius =
+          (0.012 + q.width * 1.85 + depth * 0.0017) * (1 + 0.25 * flutter);
+        const density = mode.flurry
+          ? mode.flurry *
+            (0.54 + 0.14 * Math.sin(t * 0.42) + 0.12 * Math.sin(t * 0.14))
+          : 1;
+        const brightness = Math.min(
+          1,
+          fade * density * (q.light + 0.53) * (inBeam ? 1.45 : 1),
+        );
+        for (let k = 0; k < 4; k++) {
+          const a = (k % 2 ? 1 : -1) * radius,
+            b = (k < 2 ? 1 : -1) * radius;
+          positions.setXYZ(
+            n + k,
+            x + a * right.x + b * up.x,
+            y + a * right.y + b * up.y,
+            z + a * right.z + b * up.z,
+          );
+          colors.setXYZW(n + k, inBeam ? 1 : 0.89, 0.95, 1, brightness);
+        }
+        n += 4;
+        continue;
+      }
       // Exposure follows relative velocity. At speed the drops fan out
       // around the direction of travel instead of falling in parallel.
       motion

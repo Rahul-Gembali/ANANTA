@@ -1,3 +1,6 @@
+import { alpine } from "./alpine";
+import { perimeter } from "./perimeter";
+import { indiaGate, charminar, fort } from "./monuments";
 import { indexCorners, compact, cornerCounts } from "./packing";
 import { avenues, waypoint } from "./districts.ts";
 import { plaza, stop } from "./landmarks";
@@ -28,6 +31,8 @@ type P = [number, number, number];
 // @world/batch — static geometry shares vertex colours within each stream section
 class Batch {
   glass: Batch;
+  lime: Batch;
+  brass: Batch;
   rocky: Batch;
   stone: Batch;
   plants: number[][] = [];
@@ -69,14 +74,15 @@ class Batch {
       color: this.colors,
     }))
       g.setAttribute(key, new T.Float32BufferAttribute(data, 3));
-    if (m.map) {
+    if (m.map || m.normalMap || m.userData.alpine) {
       const uv = [];
       for (let i = 0; i < this.pos.length; i += 3) {
         const [x, y, z] = [this.pos[i], this.pos[i + 1], this.pos[i + 2]];
         const h = Math.abs(this.norm[i + 1]) > 0.72,
           ax = Math.abs(this.norm[i]) > Math.abs(this.norm[i + 2]);
         const unit = m.userData.unit || 8;
-        uv.push((!h && ax ? z : x) / unit, (h ? z : y) / unit);
+        if (m.userData.alpine) uv.push((x + y * 0.36) / 8, (z + y * 0.28) / 8);
+        else uv.push((!h && ax ? z : x) / unit, (h ? z : y) / unit);
       }
       g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
     }
@@ -253,11 +259,31 @@ function cityCell(group, b: Batch, lit: Batch, i, j, seed) {
   let r = random(87 * i + j * 145 + seed * 617),
     k = Math.abs(i * 7 + j * 3);
   const kind = avenues.get(i + "," + j);
-  if (kind) {
+  if (i === -1 && j === 0) {
+    b.stone.box(56, 0.063, -56, 92, 0.13, 92, 0xc8b3a1);
+    charminar(group, b, lit, 90, -46);
+    fort(group, b, lit, 83, -80);
+    for (let k = 0; k < 4; k++) {
+      const x = 18 + 14 * k,
+        h = 12 + r() * 12;
+      b.stone.box(x, h * 0.5, -77, 13, h, 26, 0xffc293);
+      for (let n = 3; n < h; n += 3)
+        b.glass.box(x, n, -77, 13.34, 1.68, 26.35, 0x586774);
+      pavilion(b, x, h, -77, 7);
+    }
+    for (let d = 0; d < 6; d++) {
+      tree(b, 63, 0, -18 - d * 7, r);
+      tree(b, 18 + d * 7, 0, -18, r);
+    }
+    for (const d of [23, 59, 98]) {
+      b.lime.box(88, 0.26, -d, 26, 0.37, 1.36, 0xdbc69c);
+      for (let n = 0; n < 6; n++)
+        b.plants.push([76 + n * 4.35, 0.33, -d, 0.8, 1]);
+    }
+  } else if (kind) {
     plaza(group, b, lit, kind, i, j);
     if (i === 0 && j === 0) {
-      gate(group, b, lit, 0, 0, -86, pavilion);
-      for (const z of [-69, -78, -95]) garlands(b, lit, z);
+      indiaGate(group, b, lit, -91);
     }
   } else {
     b.stone.box(56, 0.087, -56, 92, 0.18, 92, 0xe4d1cc);
@@ -273,8 +299,21 @@ function cityCell(group, b: Batch, lit: Batch, i, j, seed) {
           -21 - 14 * n,
           (n + (side < 0 ? 2 : 0) + 6 + j) % 6,
         );
-      if (i === 0 && (j === 0 || j === -1)) {
+      if (i === 0 && (j === 1 || j === -1)) {
         gate(group, b, lit, 0, 0, -55, pavilion);
+        if (j === 1)
+          decal(
+            group,
+            "जयपुर    •    JAIPUR",
+            9,
+            1.53,
+            0,
+            13.83,
+            -52.55,
+            "#843326",
+            "#ffe5b6",
+            66,
+          );
         for (let s of [-26, -37, -77, -89]) garlands(b, lit, s);
         for (let d of [-1, 1]) {
           const tuk = new T.Group();
@@ -347,6 +386,7 @@ function cityCell(group, b: Batch, lit: Batch, i, j, seed) {
       const connector = avenues.get(i + (side < 0 ? -1 : 0) + "," + j);
       if (connector && k === (Math.sign(connector) === side ? 18 : 92))
         continue;
+      if (i === 0 && j === 0) continue;
       let x = side * 9.56;
       b.box(x, 4.1, -k, 0.132, 8.2, 0.132, 0x282a38);
       b.box(x - side, 8.2, -k, 2.2, 0.13, 0.18, 0x222736);
@@ -387,7 +427,8 @@ export function world(scene: T.Scene) {
     dunes = pbr("sand_01", 1.1, true),
     soil = pbr("aerial_grass_rock", 0.55, true),
     rock = pbr("rock_face", 1.15, true),
-    groves = groveKit();
+    groves = groveKit(),
+    frost = alpine(winter, rock);
   stone.userData.unit = 4;
   const templeStone = stone.clone();
   templeStone.userData.uplight = true;
@@ -410,6 +451,22 @@ export function world(scene: T.Scene) {
     roughness: 0.31,
   });
   steel.userData.keep = true;
+  const lime = new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.57,
+    metalness: 0.025,
+    side: T.DoubleSide,
+    normalMap: rock.normalMap,
+    normalScale: new T.Vector2(0.095, 0.095),
+  });
+  const brass = new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.24,
+    metalness: 0.83,
+    envMapIntensity: 1.48,
+    side: T.DoubleSide,
+  });
+  lime.userData.keep = brass.userData.keep = true;
   const plain = new T.MeshStandardMaterial({
       roughness: 0.77,
       metalness: 0.025,
@@ -449,20 +506,24 @@ export function world(scene: T.Scene) {
   const vertical = basic(0x62ff90),
     across = basic(0xff331a);
   vertical.userData.keep = across.userData.keep = true;
-  function create(road: Road, i, j, garage) {
+  function create(road: Road, i, j, garage, belt = false) {
     const group = new T.Group(),
       b = new Batch(),
       lit = new Batch(),
       ground = new Batch(),
       rail = new Batch();
-    group.userData.city = road.city;
+    group.userData.city = road.city && !belt;
+    b.lime = new Batch();
+    b.brass = new Batch();
     b.glass = new Batch();
     b.stone = new Batch();
     b.soil = new Batch();
     b.rocky = new Batch();
     const r = random(99 + road.seed * 456 + i * 4789 + j * 5412),
       s0 = j * 80;
-    if (road.city) {
+    if (belt) {
+      perimeter(group, b, ground, lit, asphaltMat, i, road.seed);
+    } else if (road.city) {
       group.position.set(i * 112, 0, -j * 112);
       const tile = place(
         group,
@@ -497,7 +558,10 @@ export function world(scene: T.Scene) {
         const adjacent = avenues.get(
           i + (x < 0 ? -1 : 0) + "," + (j + (z > 0 ? -1 : 0)),
         );
-        if (adjacent && Math.sign(adjacent) === -Math.sign(x * z)) {
+        if (
+          (i === 0 && j === 0 && z < 0) ||
+          (adjacent && Math.sign(adjacent) === -Math.sign(x * z))
+        ) {
           signals[n % 2].setMatrixAt(
             n >> 1,
             new T.Matrix4().makeTranslation(x, -12, z),
@@ -514,78 +578,6 @@ export function world(scene: T.Scene) {
         );
         signals[n % 2].setMatrixAt(n >> 1, light);
       }
-      if (i === 0 && (j === 3 || j === -4)) {
-        const direction = j === 3 ? 1 : -1;
-        const extension = place(
-          group,
-          new T.PlaneGeometry(20, 118),
-          asphaltMat,
-          0,
-          -0.025,
-          -direction * 405 + j * 112,
-        );
-        extension.rotation.x = -Math.PI / 2;
-        const uv = extension.geometry.attributes.uv;
-        for (let k = 0; k < 4; k++)
-          uv.setXY(k, uv.getX(k) * 2.5, uv.getY(k) * 14.75);
-        for (const side of [-1, 1]) {
-          b.stone.box(
-            side * 13,
-            3.8,
-            -direction * 346 + j * 112,
-            6,
-            7.6,
-            5,
-            0xffddc1,
-          );
-          pavilion(b, side * 13, 7.6, -direction * 346 + j * 112, 4.85);
-        }
-        for (let h of [7.5, 8.6, 9.25])
-          b.box(0, h, -direction * 346 + j * 112, 27, 0.19, 5.9, 0xffdda8);
-        b.box(0, 8.26, -direction * 346 + j * 112, 26, 1.57, 5, 0xb85a33);
-        const tunnel = decal(
-          group,
-          direction === 1 ? "राजमार्ग   HIGHWAY   ↑" : "ग्रैंड टूर   GRAND TOUR   ↑",
-          10,
-          1.56,
-          0,
-          8.3,
-          -direction * 343.45 + j * 112,
-          "#1b5b4c",
-        );
-        if (direction < 0) tunnel.rotation.y = Math.PI;
-      }
-      if (i === 0 && (j === 2 || j === -3)) {
-        for (let sign of [-1, 1])
-          b.box(sign * 9.67, 3.7, -51, 0.23, 7.4, 0.3, 0x4d4644);
-        b.box(0, 7.2, -51, 19.5, 0.43, 0.26, 0x453936);
-        let m = decal(
-          group,
-          j === 2 ? "HIGHWAY  ↑" : "GRAND TOUR  ↑",
-          8.4,
-          1.92,
-          0,
-          7.28,
-          -51 + (j === 2 ? 0.16 : -0.16),
-          "#16594b",
-          "#ffffff",
-        );
-        if (j < 0) m.rotation.y = Math.PI;
-      }
-      for (let side of [-1, 1])
-        if ((side < 0 && i === -3) || (side > 0 && i === 3))
-          b.box(side * 346 - i * 112, 1, -46, 1, 2, 112, 0x735347);
-      for (let side of [-1, 1])
-        if ((side < 0 && j === -3) || (side > 0 && j === 3))
-          b.box(
-            i === 0 ? 56 : 46,
-            1,
-            -side * 346 + j * 112,
-            i === 0 ? 92 : 112,
-            2,
-            1,
-            0x735347,
-          );
     } else {
       const B = biome(s0, road.id, road.seed),
         coast = B === 0,
@@ -683,6 +675,19 @@ export function world(scene: T.Scene) {
                   (0.25 + 0.4 * noise(ss / 226, road.seed))
                 );
               }
+              if (id === 5) {
+                const folds =
+                  noise(ss / 27 + offset / 43, road.seed + 19 * sign) - 0.5;
+                const crags =
+                  noise(ss / 11 - offset / 17, road.seed + 11 * sign) - 0.5;
+                const peaks = 1 - 0.64 * clamp((offset - 115) / 170);
+                return (
+                  peaks *
+                  (v * (0.19 + 0.85 * ridge) +
+                    Math.min(v * 0.61, 31) * folds +
+                    Math.min(v * 0.39, 8) * crags)
+                );
+              }
               return v * [0.29, 0.93, 0.49, 0, 0.23, 1.31][id] * ridge;
             }
             const pad =
@@ -734,6 +739,36 @@ export function world(scene: T.Scene) {
               terrain(s, l2),
               tint,
             );
+          }
+          if (snow) {
+            // The plough leaves a soft bank from the white edge line to the verge.
+            const bank = (ss: number, u: number, h: number): P => {
+              const drift = noise(ss / 14, road.seed + sign * 46);
+              return [
+                X(ss) + sign * (u + drift * 0.43),
+                Y(ss) + h * (0.24 + drift * 0.66) - 0.032,
+                s0 - ss,
+              ];
+            };
+            const profile = [
+              [9.32, 0],
+              [10.12, 0.37],
+              [10.88, 0.9],
+              [11.43, 1],
+              [12.44, 0.7],
+              [14.56, -0.35],
+            ];
+            for (let j = 1; j < profile.length; j++) {
+              const [u, h] = profile[j - 1],
+                [v, k] = profile[j];
+              b.soil.quad(
+                bank(s, u, h),
+                bank(s + 4, u, h),
+                bank(s + 4, v, k),
+                bank(s, v, k),
+                0xffffff,
+              );
+            }
           }
           if (landmark >= 0 && sign === shoulder && Math.abs(d - 40) < 20)
             continue;
@@ -913,13 +948,15 @@ export function world(scene: T.Scene) {
         }
     }
     groves.plant(group, b.plants, road.seed);
+    b.lime.build(group, lime);
+    b.brass.build(group, brass);
     b.glass.build(group, glass, false);
     b.stone.build(group, group.userData.sunTemple ? templeStone : stone);
     b.rocky.build(group, rock);
     const surface = biome(s0, road.id, road.seed);
     b.soil.build(
       group,
-      surface === 5 ? winter : surface === 4 ? dunes : soil,
+      surface === 5 ? frost : surface === 4 ? dunes : soil,
       false,
     );
     rail.build(group, steel);
@@ -968,6 +1005,19 @@ export function world(scene: T.Scene) {
     }
     if (city) {
       let n = garage || low ? 1 : 2;
+      if (!garage)
+        for (let side = 0; side < 4; side++) {
+          const key = "ring" + side;
+          // Stream quarters independently. Keep them through the floating origin shift.
+          if ([s, x, -s, -x][side] < (chunks.has(key) ? -82 : 12)) continue;
+          wanted.add(key);
+          if (!chunks.has(key))
+            chunks.set(key, create(road, side, 0, false, true));
+          const quarter = chunks.get(key);
+          quarter.position.set(-ox, 0, os);
+          const gap = Math.abs(510 - [s, x, -s, -x][side]);
+          for (const adjust of quarter.userData.lods || []) adjust(gap);
+        }
       for (
         let i = Math.floor((x + 10) / 112) - n;
         i <= Math.floor((x + 10) / 112) + n;
@@ -978,13 +1028,13 @@ export function world(scene: T.Scene) {
           j <= Math.floor((s + 10) / 112) + n;
           j++
         )
-          if (i >= -4 && i <= 3 && j >= -4 && j <= 3) want(i, j);
+          if (i >= -3 && i <= 2 && j >= -3 && j <= 2) want(i, j);
       // Keep the north and south sight lines open beyond the gateway.
       if (Math.abs(x) < 15) {
         const center = Math.floor((s + 10) / 112);
         for (const i of [-1, 0])
           for (const j of [center - n - 1, center + n + 1])
-            if (j >= -4 && j <= 3) want(i, j);
+            if (j >= -3 && j <= 2) want(i, j);
       }
     } else {
       let n = garage ? 1 : low ? 3 : 6;

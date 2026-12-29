@@ -1,5 +1,5 @@
 import { addDent, type Dent } from "./damage.ts";
-import { onAvenue } from "./districts.ts";
+import { cityRoad, cityExitAt, ringRadius } from "./districts.ts";
 // @drive/routes — metres, seconds and radians. s increases toward world -Z.
 export const routes = [
   "Konkan Coast",
@@ -108,6 +108,7 @@ export const defaults = {
   camDist: 6.8,
   trafficSpeed: 85,
   weatherIntensity: 80,
+  mountainSnow: true,
   wetness: 0,
   wind: 18,
   volumeMotor: 75,
@@ -142,6 +143,17 @@ export function biome(s: number, r: number, seed = 23) {
     group = Math.floor(section / 5);
   const stride = group === 0 ? 1 : 1 + Math.floor(rand(seed + group * 397) * 4);
   return [0, 1, 2, 4, 5][((section - group * 5) * stride) % 5];
+}
+// Match the Grand Tour transition width and the same boundaries in reverse.
+export function snowStrength(s: number, id: number, seed: number) {
+  if (id !== 6) return id === 5 ? 1 : 0;
+  const band = (s + 240) / 1200;
+  const blend = clamp(0.5 + 6 * (band - Math.round(band)));
+  return mix(
+    +(biome(s - 100, id, seed) === 5),
+    +(biome(s + 100, id, seed) === 5),
+    blend * blend * (3 - 2 * blend),
+  );
 }
 export class Road {
   id: number;
@@ -181,11 +193,7 @@ export class Road {
     return Math.atan((this.y(s + 1) - this.y(s - 1)) / 2);
   }
   inside(x, s) {
-    return this.city
-      ? (Math.min(Math.abs(x - nearest(x)), Math.abs(s - nearest(s))) <= 8.9 ||
-          onAvenue(x, s)) &&
-          Math.max(Math.abs(x), Math.abs(s)) < 345
-      : Math.abs(x - this.x(s)) < 8.55;
+    return this.city ? cityRoad(x, s) : Math.abs(x - this.x(s)) < 8.55;
   }
 }
 export function initial(road: Road, s = 0) {
@@ -437,6 +445,30 @@ export function drive(
     if (Math.abs(diff) < 0.67)
       omega += clamp(diff * opts.assist * 0.055, -maxRate, maxRate);
   }
+  // Follow a tangent only after the driver has turned onto the circle.
+  if (
+    road.city &&
+    opts.assist &&
+    p.v > 4 &&
+    !input.hand &&
+    !input.turn &&
+    p.drift < 0.05
+  ) {
+    const error = Math.hypot(p.x, p.s) - ringRadius;
+    if (Math.abs(error) < 9.9) {
+      const a = Math.atan2(p.s, -p.x);
+      const d = Math.cos(a - p.yaw) > 0 ? 1 : -1;
+      const delta = a + (d < 0 ? Math.PI : 0) - p.yaw;
+      const angle = Math.atan2(Math.sin(delta), Math.cos(delta));
+      if (Math.abs(angle) < 0.48)
+        omega += clamp(
+          (angle + d * error * 0.019) * opts.assist * 0.055 +
+            (d * speed) / ringRadius,
+          -maxRate,
+          maxRate,
+        );
+    }
+  }
   // A little yaw inertia, bypassed when countersteering to catch a slide.
   p.yawRate = mix(
     p.yawRate,
@@ -483,7 +515,7 @@ export function drive(
     ss = p.s + (Math.cos(p.yaw) * p.v - Math.sin(p.yaw) * p.side) * dt;
   if (
     road.inside(xx, ss) ||
-    (road.city && opts.cityExit && Math.abs(xx) < 8.8 && Math.abs(ss) >= 344)
+    (road.city && opts.cityExit && cityExitAt(xx, ss, 0) >= 0)
   ) {
     p.x = xx;
     p.s = ss;
@@ -499,6 +531,14 @@ export function drive(
         sign = Math.sign(xx - road.x(ss));
       nx = sign * Math.cos(angle);
       ns = -sign * Math.sin(angle);
+    } else if (
+      Math.abs(Math.hypot(p.x, p.s) - ringRadius) <= 9.9 &&
+      Math.abs(Math.hypot(xx, ss) - ringRadius) > 9.9
+    ) {
+      const radius = Math.hypot(xx, ss),
+        outward = Math.sign(radius - ringRadius);
+      nx = (xx / radius) * outward;
+      ns = (ss / radius) * outward;
     } else if (!road.inside(xx, p.s)) nx = Math.sign(vx);
     else if (!road.inside(p.x, ss)) ns = Math.sign(vs);
     else if (Math.abs(vx) > Math.abs(vs)) nx = Math.sign(vx);

@@ -1,8 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Road } from "../src/drive.ts";
+import { snowStrength, Road, initial, defaults, drive } from "../src/drive.ts";
 import { cityPlant, plantRadius, setback } from "../src/planting.ts";
-import { avenues, avenuePath, waypoint } from "../src/districts.ts";
+import {
+  avenues,
+  avenuePath,
+  waypoint,
+  cityExitAt,
+  cityRecovery,
+  feeder,
+  rotateRoad,
+  streets,
+  junction,
+  ringRadius,
+  edge,
+  exitRadius,
+} from "../src/districts.ts";
 import { compact, indexCorners } from "../src/packing.ts";
 import * as T from "three/webgpu";
 
@@ -121,4 +134,83 @@ test("Sun Temple plaza clears the boulevard and curved approach", () => {
     const ds = Math.max(0, Math.abs(s - 54) - 15.5);
     assert.ok(Math.hypot(dx, ds) > 9.5);
   }
+});
+
+test("all 28 feeders connect to a continuous belt, including the corners", () => {
+  const city = new Road(3);
+  for (let side = 0; side < 4; side++)
+    for (const u of streets) {
+      for (let v = edge; v <= junction(u); v += 0.5) {
+        const [x, s] = rotateRoad(feeder(u, v, side), v, side);
+        assert.ok(city.inside(x, s), [x, s].join());
+        const reset = cityRecovery(x, s, 0);
+        assert.ok(city.inside(reset.x, reset.s));
+        assert.equal(cityExitAt(x, s, 5), -1);
+      }
+    }
+  for (let k = 0; k < 7200; k++) {
+    const a = (k * Math.PI) / 3600;
+    for (const radius of [ringRadius - 9, ringRadius, ringRadius + 9]) {
+      const x = radius * Math.sin(a),
+        s = radius * Math.cos(a);
+      assert.ok(city.inside(x, s));
+      const reset = cityRecovery(x, s, a + Math.PI / 2);
+      assert.ok(Math.abs(Math.hypot(reset.x, reset.s) - ringRadius) < 1e-6);
+      assert.ok(Math.abs(Math.cos(reset.yaw - a)) < 1e-6);
+    }
+  }
+  assert.ok(!city.inside(448, 22));
+});
+test("north remembers the highway, other ramps serve Ghats, Grand Tour and coast", () => {
+  const city = new Road(3);
+  for (let side = 0; side < 4; side++) {
+    const yaw = (side * Math.PI) / 2;
+    const [x, s] = rotateRoad(-2, exitRadius - 0.04, side);
+    const p = { ...initial(city, s), x, yaw, v: 23 };
+    assert.equal(cityExitAt(x, s, 5), -1);
+    drive(p, city, defaults, { turn: 0, gas: 1, brake: 0, hand: false }, 0.01);
+    assert.equal(cityExitAt(p.x, p.s, 5), [5, 1, 6, 0][side]);
+  }
+});
+test("ring assist rounds full laps in either direction without a barrier hit", () => {
+  const city = new Road(3);
+  for (const dir of [-1, 1]) {
+    const p = {
+      ...initial(city, ringRadius),
+      x: 0,
+      yaw: (dir * Math.PI) / 2,
+      v: 23,
+    };
+    for (let k = 0; k < 15000; k++) {
+      p.v = 23;
+      drive(
+        p,
+        city,
+        defaults,
+        { turn: 0, gas: 0, brake: 0, hand: false },
+        0.01,
+      );
+      assert.ok(Math.abs(Math.hypot(p.x, p.s) - ringRadius) < 3);
+    }
+    assert.ok(p.damage === 0 && p.dist > 2 * Math.PI * ringRadius);
+  }
+});
+
+test("automatic snowfall stays in the pass and blends at both Grand Tour borders", () => {
+  assert.equal(snowStrength(0, 5, 23), 1);
+  assert.equal(snowStrength(0, 3, 23), 0);
+  for (const [s, x] of [
+    [4400, 0],
+    [4560, 0.5],
+    [5000, 1],
+    [5760, 0.5],
+    [5960, 0],
+  ])
+    assert.ok(Math.abs(snowStrength(s, 6, 23) - x) < 0.00001);
+  for (const seed of [23, 108])
+    for (let s = -23000; s < 23000; s += 1)
+      assert.ok(
+        Math.abs(snowStrength(s, 6, seed) - snowStrength(s - 1, 6, seed)) <
+          0.008,
+      );
 });

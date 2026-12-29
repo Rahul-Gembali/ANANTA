@@ -26,7 +26,7 @@ test("city: side streets are open, buildings and outer bounds solid", () => {
   const road = new Road(3);
   assert.ok(road.inside(65, 112));
   assert.ok(!road.inside(65, 86));
-  assert.ok(!road.inside(346, 0));
+  assert.ok(road.inside(346, 0) && !road.inside(346, 58));
 });
 test("drive: acceleration, braking, reverse and handbrake", () => {
   const road = new Road(3),
@@ -77,18 +77,18 @@ test("all five vehicles stay within their electronic limit", () => {
     }
   }
 });
-test("a highway exit only opens on the central boulevard", () => {
+test("highway exit requires a signed ramp and the automatic exit setting", () => {
   const road = new Road(3);
   for (let [x, enabled, expected] of [
     [2, true, true],
     [112, true, false],
     [2, false, false],
   ]) {
-    const p = initial(road, 344.94);
+    const p = initial(road, 591.94);
     p.x = x;
     p.v = 16;
     drive(p, road, { ...defaults, cityExit: enabled }, go, 0.01);
-    assert.equal(p.s >= 345, expected);
+    assert.equal(p.s >= 592, expected);
   }
 });
 test("Grand Tour recreates each set of environments across positive and negative distances", () => {

@@ -1,3 +1,4 @@
+import { cityExitAt, cityRecovery } from "./districts.ts";
 import { fragments } from "./fragments";
 import { skidMarks } from "./skids";
 import { showers } from "./showers";
@@ -19,6 +20,7 @@ import { updateSurfaces } from "./surfaceFX";
 import { T, V, clean } from "./mesh";
 import {
   Road,
+  snowStrength,
   initial,
   clearImpact,
   drive,
@@ -273,9 +275,7 @@ async function run() {
       damage = p.damage,
       dents = p.dents;
     if (road.city) {
-      const { x, s } = p;
-      p = initial(road, clamp(s, -332, 332));
-      p.x = clamp(nearest(x), -336, 336) - 2.1;
+      p = Object.assign(initial(road), cityRecovery(p.x, p.s, p.yaw));
     } else p = initial(road, p.s);
     p.damage = damage;
     p.dents = dents;
@@ -625,9 +625,12 @@ async function run() {
     }
     resize();
     const w = weather(),
+      snow = play ? snowStrength(p.s, road.id, road.seed) : 0,
       mode = {
         ...o,
         weather: w,
+        alpine: Math.round(snow * 8) / 8,
+        flurry: w === "Clear" && o.mountainSnow ? snow : 0,
         mobile: touch,
         cascades: o.cascades && !(touch && o.quality === "Auto"),
         shadows: o.shadows && !low,
@@ -650,14 +653,9 @@ async function run() {
         fleet.step(p, road, mode, 0.01, t - acc + 0.01);
         tracks.sample(p, 0.01, w === "Rain" || w === "Storm", road);
         acc -= 0.01;
-        if (
-          road.city &&
-          o.cityExit &&
-          Math.abs(p.s) >= 345 &&
-          Math.abs(p.x) < 8.88
-        ) {
+        if (road.city && o.cityExit && cityExitAt(p.x, p.s, exitRoute) >= 0) {
           const speed = Math.abs(p.v);
-          o.route = p.s < 0 ? 6 : exitRoute;
+          o.route = cityExitAt(p.x, p.s, exitRoute);
           const keys = [...held],
             touch = [...touchKeys];
           setMode(true, true);
@@ -746,11 +744,11 @@ async function run() {
         road.city && which === 0 ? clamp(1 - (p.dist - startDistance) / 16) : 0;
       const framing = approach * approach * (3 - 2 * approach);
       const portrait = clamp((1.16 - cam.aspect) * 1.6);
-      cam.fov += framing * (1 - portrait) * 5;
+      cam.fov += framing * (11 + portrait * 8);
       const orbit = [0, 6, 7, 8].includes(which),
         a =
           (orbit ? camYaw : p.yaw) +
-          framing * (0.065 + portrait * 0.255) +
+          framing * 0.038 +
           (which === 6 ? 0.85 : which === 7 ? 0.94 * Math.sin(t * 0.32) : 0) +
           drag;
       const dir = V(Math.sin(a), 0, -Math.cos(a)),
@@ -778,7 +776,7 @@ async function run() {
         );
         dest = offset(
           0,
-          0.88 + framing * (1 - portrait) * 1.16,
+          0.88 + framing * (1.82 - portrait * 1.28),
           which === 6 || which === 7 ? 0 : 4,
         );
       } else {
@@ -825,7 +823,19 @@ async function run() {
     atm.follow(cam, pos);
     for (let k of ["#navigation", "#status", "#speed"])
       $(k).hidden = !o.display;
-    drawHud(p, o, road, t, which, w, lights, signal, !play, wipers, low);
+    drawHud(
+      p,
+      o,
+      road,
+      t,
+      which,
+      mode.flurry > 0 && o.weatherIntensity > 0 ? "Flurries" : w,
+      lights,
+      signal,
+      !play,
+      wipers,
+      low,
+    );
     const sig = [
       play,
       o.route,
@@ -850,6 +860,7 @@ async function run() {
       o.roadMirror,
       o.wetness,
       o.weatherIntensity,
+      o.mountainSnow,
       o.volumetric,
       o.caustics,
       o.flakes,

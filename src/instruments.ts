@@ -1,10 +1,43 @@
-import { avenues, avenuePath } from "./districts.ts";
-import { clamp, nearest, rand, biome, routes } from "./drive.ts";
+import {
+  avenues,
+  avenuePath,
+  ringRadius,
+  exitRadius,
+  edge,
+  rotateRoad,
+  feeder,
+  streets,
+  junction,
+} from "./districts.ts";
+import { clamp, rand, biome, routes } from "./drive.ts";
 import { $, format } from "./ui";
 export function instruments() {
   const el = $("#fx") as HTMLCanvasElement,
     ctx = el.getContext("2d"),
     map = ($("#map") as HTMLCanvasElement).getContext("2d");
+  const plan = new Path2D();
+  for (const [block, k] of avenues) {
+    const [x, y] = block.split(",").map(Number);
+    plan.moveTo(x * 112, -y * 112 - (k > 0 ? 0 : 112));
+    for (const [u, v] of avenuePath(k)) plan.lineTo(x * 112 + u, -y * 112 - v);
+  }
+  for (const u of streets) {
+    plan.moveTo(u, -edge);
+    plan.lineTo(u, edge);
+    plan.moveTo(-edge, -u);
+    plan.lineTo(edge, -u);
+    for (let side = 0; side < 4; side++) {
+      const end = u ? junction(u) : exitRadius;
+      for (let k = 0; k <= 14; k++) {
+        const v = edge + ((end - edge) * k) / 14,
+          [x, s] = rotateRoad(feeder(u, v, side), v, side);
+        if (!k) plan.moveTo(x, -s);
+        else plan.lineTo(x, -s);
+      }
+    }
+  }
+  plan.moveTo(ringRadius, 0);
+  plan.arc(0, 0, ringRadius, 0, Math.PI * 2);
   let flash = 0;
   function frame(
     p,
@@ -28,11 +61,14 @@ export function instruments() {
     const c = ctx;
     c.clearRect(0, 0, w, h);
     const inside = [1, 5].includes(view) && !garage;
-    const rain = ["Rain", "Storm"].includes(weather),
-      snow = weather === "Snow";
+    const rain = ["Rain", "Storm"].includes(weather);
     if (!garage && o.display) {
       const label =
-        road.id === 6 ? routes[biome(p.s, 6, road.seed)] : routes[road.id];
+        road.city && Math.abs(Math.hypot(p.x, p.s) - ringRadius) < 11
+          ? "Outer Ring Road"
+          : road.id === 6
+            ? routes[biome(p.s, 6, road.seed)]
+            : routes[road.id];
       if ($("#way").textContent !== label) $("#way").textContent = label;
       $("#kmh").textContent = String(Math.round(Math.abs(p.v) * 3.6)).padStart(
         3,
@@ -53,11 +89,15 @@ export function instruments() {
         (lights ? "  ·  LIGHTS" : "") +
         (signal > 0 ? "  ▶" : "") +
         (road.city
-          ? Math.abs(p.x) < 9 && o.cityExit && Math.abs(p.s) > 192
-            ? p.s > 0
-              ? "  ·  HIGHWAY ↑"
-              : "  ·  GRAND TOUR ↓"
-            : ""
+          ? Math.abs(p.s) < 9 && o.cityExit && Math.abs(p.x) > 336
+            ? p.x > 0
+              ? "  ·  GHATS"
+              : "  ·  COAST"
+            : Math.abs(p.x) < 9 && o.cityExit && Math.abs(p.s) > 192
+              ? p.s > 0
+                ? "  ·  HIGHWAY ↑"
+                : "  ·  GRAND TOUR ↓"
+              : ""
           : road.id === 6
             ? "  ·  GRAND TOUR"
             : "  ·  HWY");
@@ -74,27 +114,16 @@ export function instruments() {
       map.lineWidth = 20;
       map.beginPath();
       if (road.city) {
-        for (const [block, k] of avenues) {
-          const [x, y] = block.split(",").map(Number);
-          map.moveTo(x * 112 - p.x, p.s - y * 112 - (k > 0 ? 0 : 112));
-          for (const [u, v] of avenuePath(k))
-            map.lineTo(x * 112 + u - p.x, p.s - y * 112 - v);
-        }
-        for (let j = -2; j <= 2; j++) {
-          let x = nearest(p.x) - p.x + j * 112,
-            y = nearest(p.s) - p.s + j * 112;
-          map.moveTo(x, -240);
-          map.lineTo(x, 240);
-          map.moveTo(-240, -y);
-          map.lineTo(240, -y);
-        }
+        map.translate(-p.x, p.s);
       } else
         for (let j = -230; j <= 230; j += 5)
           map.lineTo(road.x(p.s + j) - p.x, -j);
-      map.stroke();
+      if (road.city) map.stroke(plan);
+      else map.stroke();
       map.lineWidth = 4;
       map.strokeStyle = "#fff";
-      map.stroke();
+      if (road.city) map.stroke(plan);
+      else map.stroke();
       map.restore();
       map.fillStyle = "#ff642a";
       map.beginPath();
@@ -148,25 +177,9 @@ export function instruments() {
         c.fill();
       }
     }
-    if (rain || snow) {
+    if (rain) {
       const sweep = Math.abs(Math.sin(t * 3.9));
-      if (snow) {
-        c.lineWidth = 3;
-        c.strokeStyle = "#ffffffbc";
-        c.beginPath();
-        for (
-          let i = 0;
-          i < (low ? 160 : 490) * o.weatherIntensity * 0.0125;
-          i++
-        ) {
-          const x = rand(i) * w,
-            y = ((rand(i + 900) + t * 0.14 * (1 + rand(i))) % 1) * h;
-          if (inside && y > h * 0.696) continue;
-          c.moveTo(x, y);
-          c.lineTo(x + o.wind / 18, y + 2);
-        }
-        c.stroke();
-      } else if (inside) {
+      if (inside) {
         // Beads collect on the glass between passes of the wipers.
         const wave = Math.asin(sweep);
         for (let i = 0; i < o.weatherIntensity * (low ? 1.1 : 2); i++) {

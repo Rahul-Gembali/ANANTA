@@ -209,7 +209,14 @@ export function plaza(group, b, lit, kind, i, j) {
   }
   const near = kind > 0 ? -73 : -39,
     far = kind > 0 ? -39 : -73;
-  if (kind < 0) charbagh(b, lit, 24, near);
+  if (Math.abs(kind) >= 4) {
+    // Keep the full curve clear of steps and gardens, including at its apex.
+    const x = 21,
+      z = kind > 0 ? -82 : -30;
+    if (kind === 4) stop(group, b, lit, 2, x, 0, z, 1);
+    else if (kind === -5) stop(group, b, lit, 3, x, 0, z, 1);
+    else charbagh(b, lit, x, z);
+  } else if (kind < 0) charbagh(b, lit, 24, near);
   else if (i === 2 && j === 2) stop(group, b, lit, 3, 24, 0, near, 1);
   else if (kind === 3) {
     group.userData.sunTemple = true;
@@ -285,7 +292,9 @@ export function plaza(group, b, lit, kind, i, j) {
   } else temple(group, b, 24, 0, near, 1, Math.abs(kind) - 1);
   for (let k = 0; k < 4; k++) {
     const x = 82 + 8 * (k % 2),
-      z = far + 8 * Math.floor(k / 2);
+      z =
+        (Math.abs(kind) >= 4 ? (kind > 0 ? -23 : -83) : far) +
+        8 * Math.floor(k / 2);
     const h = 10 + 4 * ((k + Math.abs(kind)) % 4);
     b.glass.box(x, h / 2, z, 7.5, h, 7.5, 0x44788e);
     for (let l = 2; l <= h; l += 4) b.box(x, l, z, 8, 0.36, 8, 0xf9d8a6);
@@ -298,6 +307,7 @@ export function plaza(group, b, lit, kind, i, j) {
     [91, far - 12],
   ])
     if (
+      Math.abs(kind) < 4 &&
       !(kind === 3 && x < 40) &&
       (kind > 0 ? Math.abs(x + z) : Math.abs(x - z - 112)) > 32
     )

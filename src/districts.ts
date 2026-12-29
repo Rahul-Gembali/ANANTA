@@ -9,19 +9,32 @@ export const avenues = new Map<string, number>([
   ["-2,-2", 1],
   ["1,-2", -1],
   ["2,-3", -2],
+  ["-3,-1", 4],
+  ["-2,2", -4],
+  ["0,2", 5],
+  ["1,0", -5],
+  ["-1,-3", 4],
+  ["2,-1", 5],
+  ["-3,-3", -5],
 ]);
 export function avenuePath(kind: number) {
   return Array.from({ length: 25 }, (_, i) => {
     const t = i / 24;
     const y =
       t * 112 +
-      (kind === 3
-        ? -12 * Math.sin(Math.PI * t)
-        : (Math.abs(kind) === 2 ? 13 : 5) * Math.sin(2 * Math.PI * t));
+      (Math.abs(kind) >= 4
+        ? (Math.abs(kind) === 4 ? -1 : 1) *
+          Math.sin(Math.PI * t) *
+          (15 + 6 * Math.cos(Math.PI * t))
+        : kind === 3
+          ? -12 * Math.sin(Math.PI * t)
+          : (Math.abs(kind) === 2 ? 13 : 5) * Math.sin(2 * Math.PI * t));
     return [t * 112, kind > 0 ? y : 112 - y];
   });
 }
-const paths = new Map([1, -1, 2, -2, 3].map((k) => [k, avenuePath(k)]));
+const paths = new Map(
+  [1, -1, 2, -2, 3, 4, -4, 5, -5].map((k) => [k, avenuePath(k)]),
+);
 export function onAvenue(x: number, s: number) {
   const i = Math.floor(x / 112),
     j = Math.floor(s / 112);
@@ -57,4 +70,77 @@ export function waypoint(j: number, seed: number) {
   const group = Math.floor(band / 7),
     stride = 1 + (hash(group + 147) % 6);
   return ((band - 7 * group) * stride + seed) % 7;
+}
+
+// Perimeter coordinates (u,v) = across, outward. Rotate a quarter turn per side.
+export const ringRadius = 528,
+  exitRadius = 592,
+  edge = 336;
+export const streets = [-336, -224, -112, 0, 112, 224, 336];
+export function rotateRoad(u: number, v: number, side: number) {
+  return [
+    [u, v],
+    [v, -u],
+    [-u, -v],
+    [-v, u],
+  ][side];
+}
+export function junction(u: number) {
+  return Math.sqrt(ringRadius ** 2 - u * u);
+}
+export function feeder(u: number, v: number, side: number) {
+  if (!u || Math.abs(u) === edge || v <= edge) return u;
+  const t = (v - edge) / (junction(u) - edge);
+  if (t >= 1) return u;
+  const bend = Math.sin(1.17 * u + side * 2.1) * 22;
+  return u + bend * Math.sin(Math.PI * t) ** 2;
+}
+export function cityExitAt(x: number, s: number, north: number) {
+  if (Math.abs(x) <= 8.9 && Math.abs(s) >= exitRadius) return s > 0 ? north : 6;
+  if (Math.abs(s) <= 8.9 && Math.abs(x) >= exitRadius) return x > 0 ? 1 : 0;
+  return -1;
+}
+export function cityRoad(x: number, s: number) {
+  const r = Math.hypot(x, s);
+  if (Math.abs(r - ringRadius) <= 9.9) return true;
+  const v = Math.max(Math.abs(x), Math.abs(s));
+  if (r > ringRadius)
+    return Math.min(Math.abs(x), Math.abs(s)) <= 8.9 && v < exitRadius;
+  if (v <= edge + 8.9)
+    return (
+      Math.min(
+        Math.abs(x - Math.round(x / 112) * 112),
+        Math.abs(s - Math.round(s / 112) * 112),
+      ) <= 8.9 || onAvenue(x, s)
+    );
+  const side = Math.abs(x) > Math.abs(s) ? (x > 0 ? 1 : 3) : s > 0 ? 0 : 2;
+  const u = [x, -s, -x, s][side],
+    line = Math.round(u / 112) * 112;
+  return Math.abs(line) <= edge && Math.abs(u - feeder(line, v, side)) <= 8.9;
+}
+export function cityRecovery(x: number, s: number, yaw: number) {
+  const r = Math.hypot(x, s);
+  if (Math.abs(r - ringRadius) <= 10) {
+    const a = Math.atan2(s, -x);
+    return {
+      x: (x * ringRadius) / r,
+      s: (s * ringRadius) / r,
+      yaw: a + (Math.cos(a - yaw) < 0 ? Math.PI : 0),
+    };
+  }
+  const v = Math.max(Math.abs(x), Math.abs(s));
+  if (v > edge) {
+    const side = Math.abs(x) > Math.abs(s) ? (x > 0 ? 1 : 3) : s > 0 ? 0 : 2;
+    const u = Math.round([x, -s, -x, s][side] / 112) * 112;
+    const [px, ps] = rotateRoad(feeder(u, v, side), v, side);
+    const a =
+      (side * Math.PI) / 2 +
+      Math.atan((feeder(u, v + 1, side) - feeder(u, v - 1, side)) / 2);
+    return { x: px, s: ps, yaw: a + (Math.cos(a - yaw) < 0 ? Math.PI : 0) };
+  }
+  const a = Math.round(x / 112) * 112,
+    b = Math.round(s / 112) * 112;
+  return Math.abs(x - a) <= Math.abs(s - b)
+    ? { x: a - 2.1, s, yaw: 0 }
+    : { x, s: b + 2.1, yaw: Math.PI / 2 };
 }
