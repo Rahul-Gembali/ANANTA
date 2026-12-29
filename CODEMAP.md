@@ -38,6 +38,7 @@ Search the exact symbol or marker in the indicated module. Start with the smalle
 | Headlight pools and spray | src/effects.ts | effects |
 | Engine, wind, tires, horn | src/sound.ts | sound, play |
 | Brand colour and layouts | src/style.css | --orange, #selection, footer |
+| Loading artwork, progress and transition | index.html, src/launch/, src/style.css, src/main.ts, bundle.mjs | #load, stage, reveal |
 | Icons and menu choices | src/icons.ts, src/ui.ts | icon, interfaceFor, show |
 | Minimap, speed, dashboard and particles | src/instruments.ts | instruments, frame |
 | Controller mapping | src/input.ts | pollPad |

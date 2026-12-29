@@ -64,9 +64,30 @@ function persist(key = saved) {
 const ui = interfaceFor(o),
   audio = sound(),
   drawHud = instruments();
+const intro = $("#load");
+const caption = $("#launch-caption");
+const retry = $("#launch-retry");
+retry.onclick = () => location.reload();
+function stage(progress: number, label: string) {
+  intro.style.setProperty("--progress", String(progress));
+  caption.textContent = label;
+}
+function reveal() {
+  if (intro.classList.contains("failed")) return;
+  stage(1, "Ready");
+  intro.classList.add("ready");
+  const finish = () => {
+    if (intro.classList.contains("ready")) intro.hidden = true;
+  };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) finish();
+  else window.setTimeout(finish, 680);
+}
 async function run() {
+  stage(0.32, "Loading scenery");
   await Promise.all([loadAssets(), loadBotany()]);
+  stage(0.52, "Preparing cars");
   await loadFleet();
+  stage(0.68, "Starting graphics");
   // A shared TSL graph compiles to WGSL or GLSL on the WebGL 2 backend.
   const renderer = new T.WebGPURenderer({
     canvas,
@@ -77,6 +98,7 @@ async function run() {
       !(navigator as any).gpu,
   });
   await renderer.init();
+  stage(0.82, "Building Ananta City");
   // Advance velocity history and offscreen passes once per game frame.
   renderer.frameAutoUpdate = false;
   const api = (renderer.backend as any).isWebGPUBackend ? "WebGPU" : "WebGL 2";
@@ -840,12 +862,13 @@ async function run() {
       lastFrame = sig;
     }
     if (first) {
-      $("#load").hidden = true;
+      reveal();
       first = false;
     }
     requestAnimationFrame(frame);
   }
   setMode(false);
+  stage(0.92, "Preparing the garage");
   if (import.meta.env.DEV)
     (window as any).inspectDrive = () => ({
       p,
@@ -862,8 +885,11 @@ async function run() {
   requestAnimationFrame(frame);
 }
 function fail(msg) {
-  $("#load").hidden = false;
-  $("#load p").textContent =
+  intro.hidden = false;
+  intro.classList.remove("ready");
+  intro.classList.add("failed");
+  retry.hidden = false;
+  caption.textContent =
     "Graphics could not start. Enable hardware acceleration or try a recent browser. " +
     String(msg).slice(0, 170);
 }

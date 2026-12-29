@@ -11,6 +11,73 @@
     <meta name="theme-color" content="#111820" />
   </head>
   <body>
+    <section id="load" aria-labelledby="game-title">
+      <picture aria-hidden="true">
+        <source
+          media="(max-aspect-ratio: 4/5)"
+          srcset="/src/launch/launch-tall.webp"
+        />
+        <img src="/src/launch/launch-wide.webp" alt="" fetchpriority="high" />
+      </picture>
+      <div class="launch-brand">
+        <svg viewBox="0 0 424 106" role="img" aria-labelledby="game-title">
+          <title id="game-title">Ananta Arcade</title>
+          <g
+            fill="currentColor"
+            fill-rule="evenodd"
+            transform="translate(15 2) skewX(-11)"
+          >
+            <path
+              id="launch-a"
+              d="M0 66 23 0H49L72 66H52L49 55H22L18 66ZM27 41H44L36 15Z"
+            />
+            <path id="launch-n" d="M74 66V0H95L120 36V0H138V66H118L92 29V66Z" />
+            <use href="#launch-a" x="140" />
+            <use href="#launch-n" x="140" />
+            <path d="M282 0H345L340 16H323V66H304V16H282Z" />
+            <use href="#launch-a" x="335" />
+          </g>
+          <g fill="#ff692e">
+            <path d="M0 90H99L96 95H0ZM306 90H405V95H303Z" />
+            <text
+              x="205"
+              y="102"
+              text-anchor="middle"
+              font-family="Arial, sans-serif"
+              font-size="26"
+              font-weight="900"
+              letter-spacing="10"
+              font-style="italic"
+            >
+              ARCADE
+            </text>
+          </g>
+        </svg>
+      </div>
+      <div class="launch-foot">
+        <div class="launch-meta">
+          <span class="launch-label">
+            <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span id="launch-caption" role="status">Loading game</span>
+          </span>
+          <span class="launch-place">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
+              <circle cx="12" cy="10" r="2.6" />
+            </svg>
+            Sun Temple <span>· Ananta City</span>
+          </span>
+        </div>
+        <div class="launch-track" aria-hidden="true"><i></i></div>
+        <button type="button" id="launch-retry" hidden>Try again</button>
+      </div>
+    </section>
     <canvas id="view"></canvas>
     <canvas id="fx"></canvas>
     <div id="hud" hidden>
@@ -57,14 +124,12 @@
       </footer>
     </div>
     <nav></nav>
-    <output id="meter" aria-label="Frame rate, frame time and download size"></output>
+    <output
+      id="meter"
+      aria-label="Frame rate, frame time and download size"
+    ></output>
     <div id="notice" role="status"></div>
     <dialog><div id="panel"></div></dialog>
-    <section id="load">
-      <div class="mark"><i></i><i></i><i></i></div>
-      <h2>ANANTA</h2>
-      <p>Preparing your drive…</p>
-    </section>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

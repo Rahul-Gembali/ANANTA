@@ -1,5 +1,9 @@
 # Ananta Arcade asset credits
 
+## Launch artwork
+
+Both WebP images in `src/launch/` are in-game captures of the Vayu GT and Sun Temple at dusk. The vehicle, scenery and surface credits below also apply to these images.
+
 ## Vayu GT
 
 The body in `src/assets/vayu.bin` adapts [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), © 2024 Darmstadt Graphics Group GmbH. Model and textures by Eric Chadwick. Licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). The source was based on [Unity Fan's public-domain Concept Car 004](https://sketchfab.com/3d-models/free-concept-car-004-public-domain-cc0-4cba124633eb494eadc3bb0c4660ad7e).

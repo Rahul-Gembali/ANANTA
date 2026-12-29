@@ -22,6 +22,7 @@ with sync_playwright() as pw:
     def tap(action):
         page.locator(f'[data-act="{action}"]:visible').first.tap()
 
+    assert page.evaluate("async () => {const img = document.querySelector('#load img'); await img.decode(); return img.naturalWidth < img.naturalHeight}")
     assert page.locator("#way").text_content() == "Ananta City"
     tap("prev")
     assert page.locator("#car").text_content() == "Vajra E"

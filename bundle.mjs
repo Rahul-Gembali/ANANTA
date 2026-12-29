@@ -1,17 +1,27 @@
 import fs from "node:fs";
 const read = (p) => fs.readFileSync("dist/" + p, "utf8");
+let modulePath;
 let doc = read("index.html")
   .replace(
     /<link rel="stylesheet"[^>]+href="([^"]+)"[^>]*>/,
     (_, path) => "<style>" + read(path) + "</style>",
   )
+  // Let the splash paint as the rest of the single-file game streams in.
   .replace(
     /<script type="module"[^>]+src="([^"]+)"[^>]*><\/script>/,
-    (_, path) =>
-      '<script type="module">' +
-      read(path).replaceAll("</script", "<\\/script") +
-      "</script>",
+    (_, path) => {
+      modulePath = path;
+      return "";
+    },
   );
+if (!modulePath) throw Error("Game entry missing");
+doc = doc.replace(
+  "</body>",
+  () =>
+    '<script type="module">' +
+    read(modulePath).replaceAll("</script", "<\\/script") +
+    "</script>\n</body>",
+);
 if (doc.includes('src="./assets') || doc.includes('href="./assets'))
   throw Error("Unexpected external dependency");
 for (let pkg of [

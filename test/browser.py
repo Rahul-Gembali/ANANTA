@@ -21,6 +21,11 @@ with sync_playwright() as runner:
     page.goto(Path("dist/ananta-arcade.html").resolve().as_uri()+"?webgl")
     page.wait_for_function("typeof window.nextFrame==='function'", polling=200)
 
+    # Freeze before the first frame to check the self-contained launch art.
+    assert page.locator("#load").is_visible()
+    assert page.evaluate("async () => {const img = document.querySelector('#load img'); await img.decode(); return img.naturalWidth > img.naturalHeight}")
+    assert page.locator("#launch-caption").inner_text() == "Preparing the garage"
+
     def step():
         page.evaluate("step()")
 
@@ -28,6 +33,7 @@ with sync_playwright() as runner:
         page.evaluate("""a=>document.querySelector('[data-act="'+a+'"]').click()""", action)
 
     step()
+    page.wait_for_function("document.querySelector('#load').hidden", polling=100)
     assert page.locator("#garage").is_visible()
     press("settings")
     for setting in ["stats","clouds","volumetric","caustics","roadMirror","planar","transmission","aces","flakes","parallax","cascades","smoke","heat","rays","blur","reflect"]:
