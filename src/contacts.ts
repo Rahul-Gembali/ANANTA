@@ -23,14 +23,14 @@ export function subdivisions(p: Driver, traffic: Car[], enabled: boolean) {
   for (let i = 0; i < traffic.length; i++) {
     const a = traffic[i];
     const va = Math.hypot(a.v, a.side) + 3 * Math.abs(a.spin);
-    if (enabled && (a.x - p.x) ** 2 + (a.s - p.s) ** 2 < 64)
+    if (enabled && (a.x - p.x) ** 2 + (a.s - p.s) ** 2 < 121)
       speed = Math.max(
         speed,
         va + Math.hypot(p.v, p.side) + 3 * Math.abs(p.spin + p.yawRate),
       );
     for (let j = 0; j < i; j++) {
       const b = traffic[j];
-      if ((a.x - b.x) ** 2 + (a.s - b.s) ** 2 < 64)
+      if ((a.x - b.x) ** 2 + (a.s - b.s) ** 2 < 121)
         speed = Math.max(
           speed,
           va + Math.hypot(b.v, b.side) + 3 * Math.abs(b.spin),
@@ -64,7 +64,7 @@ export function contacts(
         hull = trafficHulls[q.id];
       for (let k = index + 1; k < count; k++) {
         const b = fleet[pass % 2 ? count - 1 - k : k];
-        if ((q.x - b.x) ** 2 + (q.s - b.s) ** 2 > 36) continue;
+        if ((q.x - b.x) ** 2 + (q.s - b.s) ** 2 > 81) continue;
         const priorX = q.x,
           priorS = q.s;
         const closing = resolve(q, hull, b, trafficHulls[b.id]);
@@ -76,7 +76,7 @@ export function contacts(
         q.ghost = resolve(p, h, q, hull, undefined, undefined, true) > 0;
         continue;
       }
-      if ((q.x - p.x) ** 2 + (q.s - p.s) ** 2 > 36) continue;
+      if ((q.x - p.x) ** 2 + (q.s - p.s) ** 2 > 81) continue;
       const x = q.x,
         s = q.s;
       const hit = resolve(p, h, q, hull, road, contact);

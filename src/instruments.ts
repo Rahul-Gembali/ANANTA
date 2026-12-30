@@ -51,6 +51,7 @@ export function instruments() {
     garage,
     wipe,
     low,
+    fleet,
   ) {
     const w = innerWidth,
       h = innerHeight;
@@ -82,7 +83,7 @@ export function instruments() {
         " RPM   ·   " +
         Math.round(100 - (o.collisions && o.damage ? p.damage : 0) * 100) +
         "% BODY";
-      $("#status").textContent =
+      $("#condition").textContent =
         (signal === -1 || signal === 2 ? "◀  " : "") +
         weather +
         (lights ? "  ·  LIGHTS" : "") +
@@ -104,11 +105,12 @@ export function instruments() {
         (Math.atan2(Math.abs(p.side), Math.max(p.v, 1)) * 180) / Math.PI,
       );
       if (p.drift > 0.17 && p.v > 4 && angle >= 6)
-        $("#status").textContent = "DRIFT  ·  " + angle + "°";
-      else if (p.absActive > 0 && o.abs) $("#status").textContent += "  ·  ABS";
+        $("#condition").textContent = "DRIFT  ·  " + angle + "°";
+      else if (p.absActive > 0 && o.abs)
+        $("#condition").textContent += "  ·  ABS";
       else if (p.tcActive > 0 && o.tractionControl)
-        $("#status").textContent += "  ·  TC";
-      else if (p.bendBrake > 0.7) $("#status").textContent += "  ·  BEND";
+        $("#condition").textContent += "  ·  TC";
+      else if (p.bendBrake > 0.7) $("#condition").textContent += "  ·  BEND";
       map.clearRect(0, 0, 300, 300);
       map.save();
       map.translate(150, 165);
@@ -127,6 +129,23 @@ export function instruments() {
       map.strokeStyle = "#fff";
       if (road.city) map.stroke(plan);
       else map.stroke();
+      for (const q of fleet) {
+        if ((p.x - q.x) ** 2 + (p.s - q.s) ** 2 > 190 ** 2) continue;
+        map.fillStyle =
+          q.brake > 0 ? "#ff4b4b" : q.indicator ? "#ffc24a" : "#57dfd0";
+        map.strokeStyle = "#102636";
+        map.lineWidth = 2;
+        map.beginPath();
+        map.arc(
+          q.x - (road.city ? 0 : p.x),
+          (road.city ? 0 : p.s) - q.s,
+          q.id === 7 || q.id === 8 ? 8 : 6,
+          0,
+          2 * Math.PI,
+        );
+        map.fill();
+        map.stroke();
+      }
       map.restore();
       map.fillStyle = "#ff642a";
       map.beginPath();

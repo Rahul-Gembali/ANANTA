@@ -1,3 +1,5 @@
+import { controller, decide, movePilot } from "./pilot.ts";
+import { trafficHulls } from "./contact.ts";
 import { T, clean } from "./mesh";
 import {
   clamp,
@@ -14,6 +16,15 @@ import { contacts } from "./contacts.ts";
 // returns displaced cars gradually, leaving contact impulses free to move them.
 export function traffic(scene: T.Scene) {
   const fleet: ReturnType<typeof spawn>[] = [];
+  const blink = new T.InstancedMesh(
+    new T.BoxGeometry(1, 1, 1),
+    new T.MeshBasicMaterial({ color: 0xffad20, toneMapped: false }),
+    60,
+  );
+  blink.count = 0;
+  blink.visible = false;
+  blink.boundingSphere = new T.Sphere(new T.Vector3(), 0);
+  scene.add(blink);
   const groups = new Map<number, T.InstancedMesh[]>();
   const transform = new T.Matrix4();
   // Fleet physics stays per vehicle. A bounded local pool groups draw calls
@@ -27,6 +38,8 @@ export function traffic(scene: T.Scene) {
         m.dispose();
       }
     groups.clear();
+    blink.count = 0;
+    blink.visible = false;
     for (const q of fleet) clean(q.obj);
     fleet.length = 0;
   }
@@ -36,10 +49,11 @@ export function traffic(scene: T.Scene) {
     const id =
       road.city && i % 7 === 3
         ? 6
-        : [2, 5, 1, 3, 0, 4, 5, 2, 3, 1, 4, 0][i % 12];
-    const lane = -d * (i % 4 >= 2 ? 6.32 : 2.16);
+        : [2, 5, 8, 9, 0, 4, 1, 7, 3, 1, 9, 0, 5, 3, 7, 2][i % 16];
+    const lane = -d * (i % 4 >= 2 ? 6.16 : 2.16);
     const obj = fleetCar(id);
     const q = {
+      ...controller(),
       obj,
       id,
       tier: 0,
@@ -89,10 +103,24 @@ export function traffic(scene: T.Scene) {
       // the player. Place that car on the far half of its own street.
       if (Math.abs(u - (q.cross ? p.x : p.s)) < 22) u += u > 0 ? -225 : 225;
     }
-    q.x = q.cross ? u : (road.city ? q.base : road.x(u)) + q.lane;
-    q.s = q.cross ? q.base - q.lane : u;
+    Object.assign(q, controller());
+    q.targetLane = q.lane = -q.d * (i % 4 >= 2 ? 6.16 : 2.16);
+    for (let tries = 0; tries < 25; tries++) {
+      q.x = q.cross ? u : (road.city ? q.base : road.x(u)) + q.lane;
+      q.s = q.cross ? q.base - q.lane : u;
+      if (
+        (q.x - p.x) ** 2 + (q.s - p.s) ** 2 > 22 ** 2 &&
+        !fleet.some(
+          (a) => a !== q && (q.x - a.x) ** 2 + (q.s - a.s) ** 2 < 14 ** 2,
+        )
+      )
+        break;
+      u += q.d * 19;
+      if (road.city && Math.abs(u) > 336) u = -q.d * 322;
+      if (!road.city && Math.abs(u - p.s) > 345) u = p.s - q.d * 310;
+    }
     q.yaw = (q.cross ? Math.PI / 2 : road.yaw(u)) + (q.d < 0 ? Math.PI : 0);
-    q.v = road.city ? 8 : 16;
+    q.v = road.city ? 5 : 14;
     q.side = q.spin = q.reaction = 0;
     q.ghost = false;
     q.brake = 0;
@@ -119,76 +147,16 @@ export function traffic(scene: T.Scene) {
         relocate(q, p, road, i, center + ahead * distance);
         u = q.cross ? q.x : q.s;
       }
-      let goal = (o.trafficSpeed / 3.6) * q.pace * (road.city ? 0.58 : 1);
-      const axis = q.cross ? Math.PI / 2 : road.yaw(u);
-      const centerline = road.city ? q.base : road.x(u);
-      const err = (q.cross ? q.base - q.s : q.x - centerline) - q.lane;
-      const target = axis + (q.d < 0 ? Math.PI : 0);
-      const angle = q.yaw - target;
-      // Let a struck car coast briefly before its lane controller steers back.
-      q.reaction = Math.max(0, q.reaction - dt);
-      const control = 1 - clamp(q.reaction / 0.45);
-      const turn = q.spin * dt,
-        c = Math.cos(turn),
-        s = Math.sin(turn);
-      const speed = q.v * c + q.side * s;
-      q.side = q.side * c - q.v * s;
-      q.v = speed;
-      q.yaw +=
-        (q.spin - control * 4 * Math.atan2(Math.sin(angle), Math.cos(angle))) *
-        dt;
-      q.spin *= Math.exp(-3 * dt);
-      q.side +=
-        (control * clamp(-err * q.d * 5, -12, 12) -
-          q.side * (1.9 + 2.9 * control)) *
-        dt;
-      for (const a of fleet)
-        if (
-          a !== q &&
-          a.cross === q.cross &&
-          a.lane === q.lane &&
-          a.base === q.base
-        ) {
-          const gap = ((a.cross ? a.x : a.s) - u) * q.d;
-          if (gap > 0 && gap < 85) {
-            const leader = Math.max(0, a.v * Math.cos(a.yaw - target));
-            const room = gap - 5.8;
-            goal = Math.min(
-              goal,
-              Math.max(0, leader + (room - 2 - q.v * 0.6) * 0.9),
-              Math.sqrt(Math.max(0, leader * leader + 15 * room)),
-            );
-          }
-        }
-      if (road.city) {
-        const stop = (nearest(u) - u) * q.d;
-        if (stop > 11.5 && stop < 39 && t % 16 < 8 === q.cross)
-          goal = Math.min(goal, (stop - 11.5) * 0.82);
+      q.decision -= dt;
+      if (q.decision <= 0) {
+        decide(q, fleet, p, road, o, t);
+        q.decision = q.emergency ? 0.025 : 0.085 + (i % 5) * 0.003;
       }
-      const gap = ((q.cross ? p.x : p.s) - u) * q.d;
-      const lateral = q.cross
-        ? q.base - p.s
-        : p.x - (road.city ? q.base : road.x(p.s));
-      if (
-        o.collisions &&
-        !q.ghost &&
-        Math.abs(lateral - q.lane) < 1.95 &&
-        gap > 0 &&
-        gap < 95
-      ) {
-        const leader = Math.max(0, p.v * Math.cos(p.yaw - target));
-        goal = Math.min(
-          goal,
-          Math.max(0, leader + (gap - 9) * 0.8),
-          Math.sqrt(Math.max(0, leader ** 2 + 16 * (gap - 6))),
-        );
-      }
-      if (q.reaction > 0) goal = Math.min(goal, Math.max(0, q.v - 3));
       q.brake =
-        q.reaction > 0 || goal < q.v - 0.8 ? 0.32 : Math.max(0, q.brake - dt);
-      q.v += clamp(goal - q.v, -10 * dt, 3.8 * dt);
-      q.x += dt * (Math.sin(q.yaw) * q.v + Math.cos(q.yaw) * q.side);
-      q.s += dt * (Math.cos(q.yaw) * q.v - Math.sin(q.yaw) * q.side);
+        q.reaction > 0 || q.goal < q.v - 0.8 || q.goal < 0.18
+          ? 0.32
+          : Math.max(0, q.brake - dt);
+      movePilot(q, road, dt);
     }
     contacts(p, fleet, road, o);
   }
@@ -218,9 +186,20 @@ export function traffic(scene: T.Scene) {
     }
     return groups.get(key);
   }
-  function draw(road: Road, ox: number, os: number, lighting: boolean, p) {
+  function draw(
+    road: Road,
+    ox: number,
+    os: number,
+    lighting: boolean,
+    p,
+    t = 0,
+    poses = null,
+  ) {
+    blink.count = 0;
     for (const list of groups.values()) for (const m of list) m.count = 0;
-    for (const q of fleet) {
+    for (let idx = 0; idx < fleet.length; idx++) {
+      if (poses && !poses[idx]) continue;
+      const q = poses ? { ...fleet[idx], ...poses[idx] } : fleet[idx];
       if (q.head) {
         q.head.visible = lighting;
         q.head.material.color.set(0xfffeed);
@@ -233,13 +212,25 @@ export function traffic(scene: T.Scene) {
       q.obj.updateMatrix();
       const range = Math.hypot(q.x - p.x, q.s - p.s);
       q.tier =
-        q.id === 6
+        q.id >= 6
           ? 0
           : range > (q.tier === 2 ? 148 : 163)
             ? 2
             : range > (q.tier === 0 ? 68 : 59)
               ? 1
               : 0;
+      if (q.indicator && t % 0.76 < 0.4) {
+        const h = trafficHulls[q.id];
+        for (const s of [-1, 1]) {
+          transform.makeScale(0.156, 0.092, 0.105);
+          transform.setPosition(
+            q.indicator * (h.halfWidth - 0.095),
+            q.id === 9 ? 0.9 : 0.785,
+            s * (h.halfLength + 0.055),
+          );
+          blink.setMatrixAt(blink.count++, transform.premultiply(q.obj.matrix));
+        }
+      }
       const list = pool(q.id, q.obj, q.tier);
       for (let i = 0; i < list.length; i++) {
         const m = list[i],
@@ -255,6 +246,11 @@ export function traffic(scene: T.Scene) {
           m.setColorAt(m.count, (part.material as T.MeshBasicMaterial).color);
         m.count++;
       }
+    }
+    blink.visible = blink.count > 0;
+    if (blink.visible) {
+      blink.instanceMatrix.needsUpdate = true;
+      blink.computeBoundingSphere();
     }
     for (const list of groups.values())
       for (const m of list) {

@@ -1,3 +1,5 @@
+import { neighbours, acousticZone } from "./acoustics.ts";
+import { biome, Road } from "./drive.ts";
 // @audio/engine — combustion pulses, electric drive and road sounds are synthesized locally.
 import { clamp, type Driver, type defaults } from "./drive.ts";
 const motors = [
@@ -15,8 +17,23 @@ export function sound() {
     exhaust: BiquadFilterNode,
     horn: GainNode;
   let firing: OscillatorNode, sub: OscillatorNode, gear: OscillatorNode;
-  let air: Band, road: Band, rain: Band, tyre: Band, passing: Band, grind: Band;
-  let passPan: StereoPannerNode, crashBus: GainNode;
+  let air: Band,
+    road: Band,
+    rain: Band,
+    tyre: Band,
+    grind: Band,
+    spray: Band,
+    turbo: Band,
+    ambient: Band;
+  let crashBus: GainNode,
+    send: GainNode,
+    output: GainNode,
+    turbine: GainNode,
+    spool: OscillatorNode;
+  const voices = [];
+  let lastSeam = 0,
+    nextCrackle = 0,
+    lastBlink = -1;
   let lastHit: Driver["hit"] = null,
     lastDriver: Driver,
     lastGear = 0,
@@ -75,7 +92,23 @@ export function sound() {
     limiter.attack.value = 0.004;
     limiter.release.value = 0.18;
     limiter.connect(c.destination);
-    master = gain(limiter);
+    output = gain(limiter);
+    master = gain(output, 1);
+    // Two staggered reflections with a low-pass dissipative feedback path.
+    send = gain(output);
+    for (const [ms, side] of [
+      [0.053, -0.71],
+      [0.083, 0.71],
+    ]) {
+      const delay = c.createDelay(0.2),
+        tone = c.createBiquadFilter();
+      delay.delayTime.value = ms;
+      tone.frequency.value = 2300;
+      master.connect(delay);
+      delay.connect(tone);
+      tone.connect(pan(send, side));
+      tone.connect(gain(delay, 0.39));
+    }
     crashBus = gain(master);
     noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const samples = noise.getChannelData(0);
@@ -97,8 +130,22 @@ export function sound() {
     rain = band(master, 3800, 0.53);
     tyre = band(master, 1600, 7);
     grind = band(crashBus, 1400, 1.45);
-    passPan = pan(master);
-    passing = band(passPan, 430, 0.95);
+    for (let i = 0; i < 3; i++) {
+      const position = pan(master),
+        hum = gain(position);
+      voices.push({
+        position,
+        hum,
+        engine: osc(65, "triangle", hum),
+        wash: band(position, 480, 0.87),
+        q: null,
+      });
+    }
+    spray = band(master, 4800, 0.66);
+    turbo = band(master, 2600, 1.75);
+    turbine = gain(master);
+    spool = osc(900, "sine", turbine);
+    ambient = band(pan(master, -0.44), 225, 0.72);
   }
   function burst(
     out: AudioNode,
@@ -145,18 +192,23 @@ export function sound() {
     honk: boolean,
     active: boolean,
     fleet = [],
+    route = new Road(o.route, o.seed),
+    signal = 0,
   ) {
     if (!c) return;
     const t = c.currentTime;
     const set = (param: AudioParam, value: number, tau = 0.045) =>
       param.setTargetAtTime(value, t, tau);
-    set(master.gain, active && !o.mute ? o.volume * 0.01 : 0, 0.018);
-    set(crashBus.gain, o.collisions ? o.volumeCrash / 75 : 0, 0.012);
-    if (!active) {
+    const enabled = active && !o.mute && o.volume > 0;
+    set(output.gain, enabled ? o.volume * 0.01 : 0, 0.012);
+    if (!enabled) {
+      lastDriver = undefined;
       lastHit = p.hit;
-      lastGear = p.gear;
       return;
     }
+    const tunnel = acousticZone(p, route);
+    set(send.gain, 0.295 * tunnel + 0.041 * Number(route.city), 0.07);
+    set(crashBus.gain, o.collisions ? o.volumeCrash / 75 : 0, 0.012);
     const spec = motors[o.car],
       ev = o.car === 4;
     const speed = Math.hypot(p.v, p.side),
@@ -206,7 +258,41 @@ export function sound() {
       road.g,
       world * (0.16 + o.wetness * 0.00065) * clamp(speed / 31) * cabin,
     );
-    set(road.f, 145 + speed * 5);
+    const surface = biome(p.s, route.id, route.seed);
+    const asphalt = [152, 189, 135, 201, 125, 93][surface];
+    set(road.f, asphalt + speed * (surface === 5 ? 2.8 : 4.9) + tunnel * 95);
+    const wetness = Math.max(
+      o.wetness / 100,
+      wet ? o.weatherIntensity / 100 : 0,
+    );
+    set(spray.g, world * cabin * wetness * 0.164 * clamp(speed / 25));
+    set(spray.f, 2350 + speed * 28);
+    set(ambient.f, [382, 230, 3200, 263, 459, 799][surface]);
+    set(
+      ambient.g,
+      world *
+        cabin *
+        (1 - tunnel) *
+        (0.022 + 0.012 * Math.sin(t * 1.36)) *
+        (1 - clamp(speed / 38)),
+    );
+    const turboLoad =
+      o.car === 1 || o.car === 2 ? load * clamp((p.rpm - 1800) / 3100) : 0;
+    set(turbo.g, turboLoad * 0.082 * motor * cabin, 0.16);
+    set(turbo.f, 1700 + turboLoad * 2700, 0.19);
+    set(turbine.gain, turboLoad * 0.013 * motor * cabin, 0.21);
+    set(spool.frequency, 665 + turboLoad * 1680, 0.19);
+    const seam = Math.floor((route.city ? p.dist : p.s) / 34);
+    if (lastDriver === p && seam !== lastSeam && speed > 5 && world) {
+      const g = world * cabin * 0.053 * clamp(speed / 24);
+      burst(master, 193, 57, g, 0.075, 0, true);
+      burst(master, 175, 51, 0.74 * g, 0.078, 2.6 / speed, true);
+    }
+    lastSeam = seam;
+    const blink = Math.floor(t * 2.23);
+    if (signal && blink !== lastBlink && world)
+      burst(master, blink % 2 ? 890 : 1280, 312, 0.037 * world, 0.045, 0, true);
+    lastBlink = blink;
     set(
       rain.g,
       wet
@@ -233,31 +319,31 @@ export function sound() {
     );
     set(grind.g, p.scrape * 0.42 * cabin);
     set(grind.f, 500 + speed * 39 + 160 * Math.sin(t * 81));
-    // Closest moving neighbour, with lateral panning and a pitch fall on pass.
-    let nearest = 26,
-      lateral = 0,
-      approach = 0,
-      relative = 0;
-    const sn = Math.sin(p.yaw),
-      cs = Math.cos(p.yaw);
-    for (const q of fleet) {
-      const x = q.x - p.x,
-        s = q.s - p.s,
-        d = Math.hypot(x, s);
-      if (d >= nearest) continue;
-      const vx = p.v * sn + p.side * cs - q.v * Math.sin(q.yaw),
-        vs = p.v * cs - p.side * sn - q.v * Math.cos(q.yaw);
-      nearest = d;
-      lateral = x * cs - s * sn;
-      approach = (vx * x + vs * s) / Math.max(1, d);
-      relative = Math.hypot(vx, vs);
+    neighbours(p, fleet, voices);
+    for (const a of voices) {
+      const level = (a.level * cabin * o.volumeTraffic) / 75;
+      if (!level) {
+        set(a.hum.gain, 0);
+        set(a.wash.g, 0);
+        continue;
+      }
+      const q = a.q,
+        heavy = q.id === 7 || q.id === 8,
+        bike = q.id === 9;
+      set(a.position.pan, a.pan, 0.031);
+      set(
+        a.engine.frequency,
+        a.pitch *
+          ((heavy ? 38 : bike ? 112 : 56) + Math.abs(q.v) * (bike ? 6.2 : 2.8)),
+        0.035,
+      );
+      set(a.hum.gain, level * (heavy ? 0.153 : bike ? 0.113 : 0.074));
+      set(
+        a.wash.g,
+        level * (0.038 + 0.295 * clamp(a.speed / 32) + wetness * 0.047),
+      );
+      set(a.wash.f, a.pitch * (heavy ? 366 : bike ? 1080 : 625));
     }
-    set(passPan.pan, clamp(lateral / 6, -1, 1));
-    set(
-      passing.g,
-      world * cabin * 0.27 * (1 - nearest / 26) ** 2 * clamp(relative / 28),
-    );
-    set(passing.f, 520 * (1 + clamp(approach / 260, -0.3, 0.3)));
     if (lastDriver === p && !ev && motor) {
       if (lastGear !== p.gear && lastGear > 0 && p.gear > 0 && speed > 7) {
         burst(master, 157, 53, 0.079 * motor, 0.132, 0, true);
@@ -265,6 +351,14 @@ export function sound() {
       }
       if (priorLoad > 0.57 && !gas && p.rpm > 4300 && t - lastLift > 0.8) {
         burst(master, 260, 90, 0.15 * motor, 0.22);
+        if (o.car === 1 || o.car === 2)
+          burst(master, 4300, 950, 0.16 * motor, 0.325, 0.044);
+        if ((o.car === 0 || o.car === 3) && t > nextCrackle) {
+          burst(master, 167, 49, 0.18 * motor, 0.101, 0.124, true);
+          burst(master, 1920, 320, 0.165 * motor, 0.09, 0.12);
+          burst(master, 890, 160, 0.095 * motor, 0.063, 0.208);
+          nextCrackle = t + 2.2;
+        }
         lastLift = t;
       }
     }

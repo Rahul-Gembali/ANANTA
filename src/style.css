@@ -1183,3 +1183,111 @@ body.play nav button {
     width: 18px;
   }
 }
+
+/* Off-track controls */
+body.studio :is(nav, #meter, #hud, #fx) {
+  display: none;
+}
+#studio {
+  position: fixed;
+  inset: max(16px, env(safe-area-inset-top)) 4%
+    max(18px, env(safe-area-inset-bottom));
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+#studio > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 470px);
+  padding: 6px;
+  border-radius: 15px;
+  background: #0c1420d9;
+  pointer-events: auto;
+  border: var(--stroke);
+  font-size: 13px;
+}
+#studio > div:first-child {
+  margin-bottom: auto;
+}
+#studio strong,
+#studio span {
+  flex: 1;
+  text-align: center;
+}
+#studio strong {
+  letter-spacing: 0.11em;
+  color: #ff996d;
+}
+#studio button,
+.legs button {
+  min-height: 42px;
+  padding: 0 12px;
+  font-weight: bold;
+}
+#studio input {
+  min-width: 0;
+  flex: 1;
+}
+#studio [data-act="snap"] {
+  background: #ce4a1c;
+}
+#progress {
+  margin-top: 6px;
+  color: #ffb799;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+#progress:empty {
+  display: none;
+}
+.legs {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 7px 0;
+}
+.legs select {
+  max-width: 47%;
+  min-width: 0;
+  padding: 10px 4px;
+  font-size: 13px;
+  background: #152534;
+  border: var(--stroke);
+  border-radius: 8px;
+}
+.legs select:first-child {
+  flex: 1;
+}
+#panel input[type="color"] {
+  background: none;
+  border: none;
+  width: 72px;
+  height: 41px;
+}
+#panel .timecard {
+  font: italic 800 52px "Barlow Condensed";
+  color: #ff986a;
+}
+#partner:not(:empty) {
+  font-size: 11px;
+  color: #8ee8d8;
+  margin-top: 6px;
+}
+#connect button,
+#connect textarea {
+  width: 100%;
+  padding: 11px;
+  margin: 4px 0;
+}
+#connect textarea {
+  resize: none;
+  background: #0c1621;
+  color: #e9f4ff;
+  border: var(--stroke);
+  border-radius: 9px;
+  user-select: text;
+}

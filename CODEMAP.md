@@ -36,15 +36,21 @@ Search the exact symbol or marker in the indicated module. Start with the smalle
 | Tyre smoke | src/smoke.ts | tyreSmoke |
 | Coastal mirror and caustics | src/ocean.ts | ocean, lightField |
 | Fog and clouds | src/volume.ts | airPass, blend |
-| Terrain stream and disposal | src/world.ts | stream, reset |
+| Terrain stream and disposal | src/world.ts | stream, prefetch, reset |
 | Fog, colour palette and lighting | src/sky.ts | palette, draw, follow |
 | Shared geometry and textures | src/mesh.ts | sheet, place, canvas, clean |
+| Junctions, passing and gap selection | src/pilot.ts | signalAt, decide, movePilot |
+| Buses, trucks and motorcycles | src/transport.ts | transport |
+| Per-instance visibility | src/visibility.ts | registerBatch, batchView |
+| Custom itineraries and splits | src/trip.ts | Trip |
+| Replay recorder and photo exports | src/replay.ts, src/studio.ts | Recorder, studio |
+| Two-player connections and rendering | src/convoy.ts, src/together.ts | link, decodePose, together |
 | Lane traffic and brake lights | src/traffic.ts | spawn, step, draw |
 | Model dimensions and collision impulses | src/contact.ts | playerHulls, trafficHulls, resolve |
 | Imported traffic meshes and lights | src/fleetModels.ts | loadFleet, lens, fleetCar, sportsCar |
 | Paint and local reflections | src/paint.ts | paintProbe |
 | Headlight pools and spray | src/effects.ts | effects |
-| Drivetrain, tyres, weather, passing cars, impacts | src/sound.ts | sound, play |
+| Drivetrain, tyres, weather, passing cars, impacts | src/sound.ts, src/acoustics.ts | sound, play, acousticZone, neighbours |
 | Brand colour and layouts | src/style.css | --orange, #selection, footer |
 | Loading artwork, progress and transition | index.html, src/launch/, src/style.css, src/main.ts, bundle.mjs | #load, stage, reveal |
 | Icons and menu choices | src/icons.ts, src/ui.ts | icon, interfaceFor, show |

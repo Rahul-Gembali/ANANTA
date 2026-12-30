@@ -67,7 +67,9 @@ export function ocean(scene: T.Scene, renderer, water, atm) {
   shelf.frustumCulled = true;
   shelf.renderOrder = -1;
   causticMap.repeat.set(2, 16);
-  let last = -Infinity;
+  let last = -Infinity,
+    lastSky = "",
+    lastView = new T.Quaternion();
   const dir = V(),
     point = V(),
     projected = V();
@@ -100,14 +102,28 @@ export function ocean(scene: T.Scene, renderer, water, atm) {
       rt.setSize(width, (width * 9) / 16);
       last = -Infinity;
     }
-    const now = performance.now();
+    const now = t * 1000;
+    const sky = [
+      road.id,
+      road.seed,
+      Math.floor(o.time * 6),
+      o.weather,
+      o.solo,
+      cam.aspect,
+    ].join();
+
     if (o.planar) {
       if (
-        now - last > (low ? 240 : 85) ||
+        now < last ||
+        sky !== lastSky ||
+        lastView.angleTo(cam.quaternion) > 0.096 ||
+        now - last > (low ? 175 : 85) ||
         garage ||
         cam.position.distanceToSquared(point) > 16
       ) {
         last = now;
+        lastSky = sky;
+        lastView.copy(cam.quaternion);
         point.copy(cam.position);
         mirror.copy(cam);
         mirror.position.y = 2 * surface - cam.position.y;

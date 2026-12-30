@@ -1,3 +1,4 @@
+import { highways, clock, Trip, itinerary, type Leg } from "./trip.ts";
 import { icon } from "./icons";
 import { cars, routes, defaults, clamp } from "./drive.ts";
 export const $ = (selector: string) =>
@@ -42,7 +43,11 @@ export function notify(str) {
   clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => ($("#notice").style.opacity = "0"), 2000);
 }
-export function interfaceFor(o: typeof defaults) {
+export function interfaceFor(
+  o: typeof defaults,
+  trip: Trip,
+  best: () => number,
+) {
   $("[data-act=prev]").innerHTML = icon("left");
   $("[data-act=next]").innerHTML = icon("right");
   $("[data-act=drive]").innerHTML = "Start drive" + icon("arrow");
@@ -83,7 +88,7 @@ export function interfaceFor(o: typeof defaults) {
           '" aria-label="Paint ' +
           (i + 1) +
           '" aria-pressed="' +
-          (i === o.paint[o.car]) +
+          (!o.customPaint[o.car] && i === o.paint[o.car]) +
           '" style="--paint:' +
           c +
           '"></button>',
@@ -172,6 +177,9 @@ export function interfaceFor(o: typeof defaults) {
       settings: "Settings",
       pause: "Drive paused",
       views: "Cameras",
+      pair: "Drive together",
+      plan: "Road trip",
+      result: "Trip complete",
     };
     const b = (a, t, k = "") =>
       '<button data-act="' + a + '" class="' + k + '">' + t + "</button>";
@@ -183,6 +191,10 @@ export function interfaceFor(o: typeof defaults) {
     if (page === "pause")
       html +=
         b("close", "Resume drive " + icon("arrow"), "primary") +
+        b("plan", "Plan a road trip") +
+        b("photo", "Photo mode") +
+        b("replay", "Instant replay · 12 seconds") +
+        b("pair", "Drive together · Wi-Fi") +
         b("views", "Camera views") +
         b("settings", "Drive settings") +
         b("keys", "Controls") +
@@ -195,9 +207,89 @@ export function interfaceFor(o: typeof defaults) {
         b("hud", "Toggle instruments") +
         b("city", "Return to city") +
         b("garage", "Back to garage");
+    if (page === "plan") {
+      const options = (items, value, label) =>
+        items
+          .map(
+            (k) =>
+              '<option value="' +
+              k +
+              '" ' +
+              (k === value ? "selected" : "") +
+              ">" +
+              label(k) +
+              "</option>",
+          )
+          .join("");
+      html +=
+        "<p>Build up to eight highway stages. The timer starts when you move. Every impact or recovery adds three seconds. Stage changes carry your speed up to 94 km/h.</p>";
+      html += o.tripPlan
+        .map(
+          (leg: Leg, i) =>
+            '<div class="legs"><select aria-label="Stage ' +
+            (i + 1) +
+            ' route" data-leg="' +
+            i +
+            '" data-field="route">' +
+            options(highways, leg.route, (k) => routes[k]) +
+            '</select><select aria-label="Stage ' +
+            (i + 1) +
+            ' length" data-leg="' +
+            i +
+            '" data-field="km">' +
+            options([1, 2, 5, 10, 20], leg.km, (k) => k + " km") +
+            "</select>" +
+            (o.tripPlan.length > 1 ? b("drop" + i, "×") : "") +
+            "</div>",
+        )
+        .join("");
+      if (o.tripPlan.length < 8) html += b("addLeg", "+ Add stage");
+      html +=
+        '<p id="bestTime"></p>' +
+        b(
+          "beginTrip",
+          trip.current
+            ? "Restart with this plan"
+            : "Start trip " + icon("arrow"),
+          "primary",
+        );
+      if (trip.current) html += b("endTrip", "End trip and keep driving");
+    }
+    if (page === "result") {
+      html +=
+        '<div class="timecard">' +
+        clock(trip.score) +
+        "</div><p>" +
+        itinerary(trip.legs) +
+        "</p>";
+      html += trip.legs
+        .map(
+          (q, i) =>
+            '<div class="keys">' +
+            (i + 1) +
+            " · " +
+            routes[q.route] +
+            "<b>" +
+            clock(trip.splits[i] - (trip.splits[i - 1] || 0)) +
+            "</b></div>",
+        )
+        .join("");
+      html +=
+        "<p>Driving " +
+        clock(trip.seconds) +
+        " · Penalties +" +
+        trip.penalty +
+        " s" +
+        (best() ? " · Best " + clock(best()) : "") +
+        "</p>" +
+        b("again", "Drive again", "primary") +
+        b("plan", "Edit trip") +
+        b("close", "Keep cruising");
+    }
     if (page === "views") html += views.map((v, i) => b("cam" + i, v)).join("");
     if (page === "route")
       html +=
+        b("plan", "Plan a road trip", "primary") +
         routes
           .map((v, i) =>
             b(
@@ -253,6 +345,7 @@ export function interfaceFor(o: typeof defaults) {
         row("Slow for bends", "bendAssist") +
         "<p>With steering assist on, release the steering controls to follow highway bends. Slow for bends also adjusts speed to available grip. Steer to take over.</p>" +
         row("Traffic density", "traffic", null, 0, 10) +
+        row("Highway overtaking", "passing") +
         row("Traffic speed km/h", "trafficSpeed", null, 30, 120) +
         row("Auto highway exits", "cityExit") +
         row("Crash physics", "collisions") +
@@ -261,6 +354,12 @@ export function interfaceFor(o: typeof defaults) {
         row("Automatic lights", "autoLights") +
         row("Touch control size", "touchSize", null, 75, 110) +
         row("Steering input", "steer", ["Buttons", "Tilt"]) +
+        "<h4>Bodywork</h4>" +
+        '<label>Custom paint<input type="color" id="customPaint" value="' +
+        (o.customPaint[o.car] || cars[o.car].colors[o.paint[o.car]]) +
+        '"></label>' +
+        row("Paint finish", "finish", ["Gloss", "Satin", "Matte", "Metallic"]) +
+        b("factory", "Restore factory paint") +
         "<h4>Camera</h4>" +
         row("Field of view", "fov", null, 43, 90) +
         row("Chase distance", "camDist", null, 4, 11, 0.1) +
@@ -293,6 +392,7 @@ export function interfaceFor(o: typeof defaults) {
         row("Master", "volume") +
         row("Engine", "volumeMotor") +
         row("Ambience", "volumeWorld") +
+        row("Passing traffic", "volumeTraffic") +
         row("Tires", "volumeTyre") +
         row("Impacts and scrapes", "volumeCrash") +
         row("Mute", "mute") +
@@ -316,6 +416,7 @@ export function interfaceFor(o: typeof defaults) {
           ["Recover / repair", "R / T"],
           ["Time & weather", "F"],
           ["City / garage", "J / G"],
+          ["Photo / instant replay", "O / Y"],
           ["Instruments", "U"],
           ["Pause / resume", "Esc / P"],
         ]
@@ -326,6 +427,10 @@ export function interfaceFor(o: typeof defaults) {
           .join("") +
         "<p>At 30 km/h or faster, steer and tap BRAKE to drift. Switch to GAS to hold the slide, or steer the other way to straighten. E-BRK gives a sharper slide.</p><p>On touchscreens, hold GAS or BRAKE and steer with the arrows. Drag the view to orbit. Pinch to zoom. Hold BRAKE after stopping to reverse. Every city street reaches the outer ring. Take the north exit for your last highway, east for Western Ghats, south for Grand Tour or west for Konkan Coast.</p><p>Standard gamepad · triggers for pedals, left stick to steer, A to start or cycle camera, X for handbrake, B to recover and Start to pause.</p>";
     $("#panel").innerHTML = html;
+    if (page === "plan")
+      $("#bestTime").textContent = best()
+        ? "Personal best · " + clock(best())
+        : "Set a personal best with this car and itinerary.";
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
   }

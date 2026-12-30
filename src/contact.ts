@@ -31,6 +31,9 @@ export const trafficHulls = [
   hull(1.99, 4.43, 1490),
   hull(1.86, 4.61, 1460),
   hull(1.52, 2.6, 520),
+  hull(2.4, 8.4, 8500),
+  hull(2.35, 7.2, 6200),
+  hull(0.84, 2.1, 255),
 ];
 
 // Minimum separating axis of two oriented rectangles. Never suppress separation
@@ -47,7 +50,7 @@ export function resolve(
 ) {
   const dx = b.x - a.x,
     ds = b.s - a.s;
-  if (dx * dx + ds * ds > 36) return 0;
+  if (dx * dx + ds * ds > 81) return 0;
   const ax = Math.sin(a.yaw),
     az = Math.cos(a.yaw),
     bx = Math.sin(b.yaw),

@@ -10,6 +10,8 @@ export function fragments(scene: T.Scene) {
     new T.MeshBasicMaterial({ toneMapped: false }),
     max,
   );
+  mesh.count = 0;
+  mesh.boundingSphere = new T.Sphere(new T.Vector3(), 0);
   mesh.layers.set(1);
   mesh.visible = false;
   scene.add(mesh);

@@ -34,7 +34,7 @@ export function confine(
   for (let iter = 0; iter < 16; iter++) {
     let gap = clearance(road, a.x, a.s) - inset;
     const ramp = end - Math.max(Math.abs(a.x), Math.abs(a.s));
-    if (gap > 2.65 && ramp >= 0) break;
+    if (gap > (len > 2.5 ? 4.5 : 2.65) && ramp >= 0) break;
     let right = 0,
       front = 0;
     // A sharp wedge between two streets can alternate between two contact

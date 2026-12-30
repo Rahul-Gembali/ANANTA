@@ -1,3 +1,4 @@
+import { transport } from "./transport";
 import { T, shade } from "./mesh";
 import { surface } from "./assets";
 import { playerHulls, trafficHulls } from "./contact.ts";
@@ -85,10 +86,43 @@ async function loadModels(url, sport) {
       library.push(mesh);
     }
 }
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+const lightShapes = new Map<number, T.BufferGeometry>();
+function pair(id: number) {
+  if (!lightShapes.has(id)) {
+    const a = new T.BoxGeometry(id === 9 ? 0.181 : 0.323, 0.146, 0.065);
+    const g =
+      id === 9
+        ? a
+        : mergeGeometries([
+            a.clone().translate(0.909, 0, 0),
+            a.translate(-0.909, 0, 0),
+          ]);
+    g.userData.keep = true;
+    lightShapes.set(id, g);
+  }
+  return lightShapes.get(id);
+}
 export function fleetCar(id: number) {
   const root = new T.Group();
   if (id === 6) trafficAuto(root);
-  else {
+  else if (id > 6) {
+    root.add(transport(id));
+    const { halfLength: z } = trafficHulls[id];
+    for (const front of [true, false]) {
+      const m = new T.Mesh(
+        pair(id),
+        new T.MeshBasicMaterial({ toneMapped: false }),
+      );
+      m.name = front ? "head" : "tail";
+      m.position.set(
+        0,
+        id === 9 ? (front ? 0.946 : 0.795) : 0.837,
+        (front ? -1 : 1) * (id === 9 ? (front ? 0.742 : 0.91) : z + 0.05),
+      );
+      root.add(m);
+    }
+  } else {
     root.add(library[id].clone());
     for (let i = 0; i < 2; i++) {
       const lamp = new T.Mesh(

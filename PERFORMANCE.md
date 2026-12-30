@@ -2,7 +2,22 @@
 
 During a drive, the meter at the bottom of the screen shows actual browser frame rate, mean frame time over at least 700 ms and payload in decimal MB. Timing pauses while in the garage or a menu. The down arrow uses the navigation entry's encoded body size, which can include HTTP compression. The file label uses the byte count embedded by the portable build when navigation size is unavailable. Cached visits can reuse the file. The game embeds its models, sounds, textures, fonts, styles and code in a single document. Development mode shows DEV.
 
-## Previous published game and release build
+## Traffic and road trip update
+
+Compared with [a05f443](https://github.com/Rahul-Gembali/ananta-arcade/commit/a05f4437863d4dd3515e0ce12dc2d9a1fac884ce), the portable page grew from 5,931,805 to 5,961,147 bytes (+29,342 bytes, 0.49%). These sizes are before HTTP compression.
+
+Run `python test/benchmark.py previous.html docs/index.html` for a paired comparison. The two-page mode alternates old and new frames, reversing the order on every pair. Each section warms up for two frames and measures 24 synchronized frames per version. This run used the Vayu GT, default traffic, Low quality and WebGL 2 in Chromium with SwiftShader at 480 × 300.
+
+| Scene | Mean FPS before → after | Mean ms/frame | Median ms/frame | Mean draws | Approx. triangles/frame |
+| --- | --- | --- | --- | --- | --- |
+| City start | 1.96 → 2.39 | 509.16 → 419.01 | 379.50 → 348.65 | 234 → 224 | 293,021 → 196,604 |
+| Konkan Coast | 2.72 → 3.78 | 367.32 → 264.81 | 334.70 → 242.85 | 237 → 152 | 553,039 → 274,582 |
+
+Mean frame time fell 17.7% in the city and 27.9% on the coast in this paired run. Individual runs fluctuate substantially. An earlier sequential ten-frame test measured a city slowdown of 370.73 to 461.33 ms and a coast improvement of 418.59 to 344.47 ms. Use these figures for comparisons on this software renderer only. They do not establish performance on a phone or a hardware GPU.
+
+The new renderer compacts visible instances on eligible single-view frames and retains off-camera contributors during shadow and reflection passes. It skips distant ground cover after its existing fade. Ocean updates depend on game time, camera motion and environment changes. Where idle callbacks are supported, the renderer prepares at most one additional highway tile before reaching the boundary.
+
+## Earlier published game and release build
 
 These are short software-renderer comparisons. Test the on-screen meter on the target device before choosing graphics settings.
 

@@ -1,3 +1,5 @@
+import { tunnel } from "./acoustics.ts";
+import { signalAt } from "./pilot.ts";
 import { alpine } from "./alpine";
 import { perimeter } from "./perimeter";
 import { indiaGate, charminar, fort } from "./monuments";
@@ -506,7 +508,40 @@ export function world(scene: T.Scene) {
   const vertical = basic(0x62ff90),
     across = basic(0xff331a);
   vertical.userData.keep = across.userData.keep = true;
-  function create(road: Road, i, j, garage, belt = false) {
+  // Warm at most one next highway tile between frames. A stale idle callback
+  // cannot install an old route after a teleport or a change of seed.
+  let queued = 0,
+    prepared: T.Group = null,
+    readyKey = "",
+    generation = 0;
+  function discard() {
+    generation++;
+    if (queued) window.cancelIdleCallback(queued);
+    queued = 0;
+    readyKey = "";
+    if (prepared) clean(prepared);
+    prepared = null;
+  }
+  function prefetch(road: Road, s: number, v: number, low: boolean) {
+    if (road.city || Math.abs(v) < 3 || !window.requestIdleCallback) return;
+    const dir = Math.sign(v),
+      j = Math.floor(s / 80) + dir * (low ? 4 : 7);
+    const key = "0," + j;
+    if (readyKey === key || chunks.has(key)) return;
+    discard();
+    const id = generation;
+    readyKey = key;
+    queued = window.requestIdleCallback((deadline) => {
+      if (id !== generation) return;
+      queued = 0;
+      if (chunks.has(key) || deadline.timeRemaining() < 5) {
+        readyKey = "";
+        return;
+      }
+      prepared = create(road, 0, j, false, false, true);
+    });
+  }
+  function create(road: Road, i, j, garage, belt = false, preparing = false) {
     const group = new T.Group(),
       b = new Batch(),
       lit = new Batch(),
@@ -936,7 +971,7 @@ export function world(scene: T.Scene) {
           "#ffffff",
         );
       }
-      if (!garage && j % 9 === 3 && B === 1 && landmark < 0)
+      if (!garage && tunnel(j, road))
         for (let d = 0; d < 64; d += 4) {
           let x = X(s0 + d),
             y = Y(s0 + d);
@@ -969,17 +1004,21 @@ export function world(scene: T.Scene) {
       if (m.isInstancedMesh && !m.boundingSphere) m.computeBoundingSphere();
       m.frustumCulled = true;
     });
-    scene.add(group);
-    revision++;
+    if (!preparing) {
+      scene.add(group);
+      revision++;
+    }
     return group;
   }
   function reset() {
+    discard();
     for (let g of chunks.values()) clean(g);
     chunks.clear();
   }
   function stream(road: Road, x, s, ox, os, garage, low, o, t) {
-    vertical.color.set(t % 16 < 8 ? 0x52ff86 : 0xff3217);
-    across.color.set(t % 16 >= 8 ? 0x52ff86 : 0xff3217);
+    const bulbs = { green: 0x52ff86, amber: 0xffb51b, red: 0xff3217 };
+    vertical.color.set(bulbs[signalAt(t, false)]);
+    across.color.set(bulbs[signalAt(t, true)]);
     if (!crown || road.seed !== palmSeed) {
       crown?.geometry.dispose();
       crown = palmCrown(road.seed);
@@ -991,6 +1030,13 @@ export function world(scene: T.Scene) {
     function want(i, j) {
       let key = i + "," + j;
       wanted.add(key);
+      if (prepared && key === readyKey && !chunks.has(key)) {
+        chunks.set(key, prepared);
+        scene.add(prepared);
+        revision++;
+        prepared = null;
+        readyKey = "";
+      }
       if (!chunks.has(key)) chunks.set(key, create(road, i, j, garage));
       let g = chunks.get(key);
       g.position.x = (city ? i * 112 : 0) - ox;
@@ -1063,6 +1109,7 @@ export function world(scene: T.Scene) {
   }
   return {
     stream,
+    prefetch,
     reset,
     chunks,
     water,

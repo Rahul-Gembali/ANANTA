@@ -59,3 +59,9 @@ For a manual check, leave Solo drive off. Switch Crash physics off, drive throug
 ## Snow Pass
 
 Choose Snow Pass and Clear. Compare the lower rocky slopes and snowier upper slopes. Turn Snow Pass flurries off and on, then select Snow. Change wind and precipitation. Check that flakes drift during camera turns and pass behind the car. Rain should restore rain streaks. On Grand Tour with the default seed, compare the approach, centre and departure at 4.46, 5.00 and 5.86 km.
+
+## Driving with traffic and friends
+
+Run `node --test test/journey.mjs` for signal timing, following, lane changes, emergency braking, heavy-vehicle impacts, Doppler direction, tunnel boundaries, replay, route scoring and incoming vehicle validation.
+
+With Vite running, set `GAME_URL` to the development origin and run `python test/tour.py` for a portrait drive, photo export, replay, route results and two-window cruising. The stage test moves the driver to each finish to avoid waiting for the entire trip. Run `python test/convoy.py` for the pairing protocol in two pages. Its output identifies whether WebRTC or the local browser transport ran. Check Wi-Fi separately on two physical devices with the same route and seed. Confirm the visible car follows the other device, the partner marker disappears on Solo and Disconnect works. Pairing needs no microphone or camera permission.

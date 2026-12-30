@@ -2,7 +2,7 @@
 
 **[Play Ananta Arcade on GitHub Pages](https://rahul-gembali.github.io/ananta-arcade/)**
 
-A single-player browser driving game with an original Indian-inspired city, five road environments and a mixed Grand Tour. The game combines five playable cars, six textured traffic models, photographed materials, skies and foliage with procedural architecture, roads and synthesized engine audio. See [asset sources and licences](ASSETS.md). The game needs no sign-in, remote models, Blender installation or API key.
+A browser driving game with an original Indian-inspired city, five road environments and a mixed Grand Tour. The game combines five playable cars, six textured traffic cars, buses, trucks, motorcycles and rickshaws, photographed materials, skies and foliage with procedural architecture, roads and synthesized engine audio. See [asset sources and licences](ASSETS.md). The game needs no sign-in, remote models, Blender installation or API key.
 
 ![Charminar and the Sun Temple frame the drive toward India Gate](screenshots/heritage-boulevard.jpg)
 
@@ -48,7 +48,19 @@ Grand Tour streams 80 m road sections in both directions. The first landscape ch
 
 **Driver aids** — Open Settings → Driving. Three switches start on. **Anti-lock brakes · ABS** limits wheel lock under braking. **Traction control** reduces wheelspin under power. **Slow for bends** adjusts your speed for the available grip when steering assist follows the highway or outer ring. Steer to take over, or turn off Slow for bends to manage speed yourself while keeping steering assist. Watch for ABS, TC and BEND on the HUD. These aids cannot see traffic ahead.
 
-**Audio** — Each car uses a synthesized motor sound. The mix follows engine load, gear changes, passing traffic, wind, rain and tyre slip. Adjust **Impacts and scrapes** under Sound to change crash volume independently.
+**Traffic** — On highways, drivers check closing speeds on both sides before changing lanes. They signal before moving and leave more room in rain and snow. Switch off **Highway overtaking** to keep them in their lanes. In town the two directions share a green, amber and clearance cycle with the visible signals. On the map, teal dots show vehicles, red marks braking and amber indicates a lane change. Traffic reacts to your vehicle when Crash physics is enabled. Keep control at intersections. Drivers can still collide when cut off.
+
+**Audio** — Each vehicle has a synthesized motor. The mix follows load, transmission shifts, turbo spool on the Tejas R and Arka X, and exhaust pops on the Vayu GT and Agni RS. Up to three neighbouring vehicles pan and shift in pitch as they pass. The road sound changes between regions. Try Western Ghats to hear the tunnel reflections. Use **Passing traffic**, **Ambience**, **Tires** and **Impacts and scrapes** to balance the mix.
+
+**Bodywork** — Use Settings → Bodywork to pick a custom colour per car and select a gloss, satin, metallic or matte finish. A garage swatch restores the selected car's stock colour. Finish applies across the garage.
+
+**Road trip** — Choose Route → Plan a road trip. Combine up to eight legs of 1, 2, 5, 10 or 20 km each. Your itinerary stays in this browser. Start from rest. The timer begins when the car rolls forward. Each registered impact or recovery adds three seconds. Your car, camera, damage and speed up to 94 km/h carry over to the next stage. Stages load separately. A different route or the garage ends the trip. Finish to see stage splits and a local personal best for the itinerary, car, seed and handling mode. This is a casual challenge. Conditions and assists can vary between runs.
+
+**Photo and replay** — In Pause choose Photo mode (O) or Instant replay (Y). Drag to orbit, use the camera name to change view, and save a clean JPEG at the current rendering resolution. Replays keep up to 12 seconds of car and traffic poses in memory. Scrub or slow the clip to half or quarter speed. Resume returns to the live position. Particle effects, tyre tracks, other players and sound are outside the replay recording. Switching routes, recovering or changing traffic resets the buffer.
+
+**Drive together** — Open Pause → Drive together on both devices. Use the same route and seed. On compatible Wi-Fi networks one player creates an invite and the other pastes it and chooses Join. Send the reply back to the host to connect. Only share codes with a trusted friend, since they contain network details. WebRTC uses a direct data channel without a lobby, relay or STUN server. Network isolation and browser settings can prevent pairing. If no network candidates are available the host may receive a two-window invitation instead. In the same browser profile, open a second game window and join with the TAB code. No reply is needed for this local mode. Keep both windows visible. Background or unfocused games can pause.
+
+The other car appears within 285 m and is hidden at very close range. The two cars cannot collide. Each browser simulates its own weather and traffic. Solo drive hides the other vehicle. Use Disconnect or return to the garage to stop sharing your driving state.
 
 **Drifting** — At 30 km/h or more, steer into a bend and tap BRAKE. Release BRAKE and apply GAS while steering to sustain the slide. Steer briefly in the opposite direction to straighten out. Use E-BRK for a sharper turn. The HUD shows your slip angle during a drift. You can disable **Brake + turn to drift** in Settings and keep using the handbrake.
 
@@ -77,7 +89,7 @@ Impacts dent the struck panel, including nearby lamps and trim. Only hard front 
 
 The Vayu GT, Tejas R and Arka X have separately animated wheels. The Agni RS and Vajra E show suspension movement but their wheels are part of the body mesh and do not rotate independently. Traffic also uses baked wheels. Traffic follows principal avenues and timed crossings. All 15 curved connections are open to the driver. Roadside establishments are scenery.
 
-The cockpit uses a dashboard overlay. High and Ultra capture the surrounding streets in a 128-pixel cube map for the player car. The lighter driving modes use a prefiltered sky. Coastal water adds a reduced-resolution mirrored camera. Weather and sky simulation are approximate. The road streams in chunks on the main thread and a fast drive may reveal distant geometry loading. The game runs entirely in the browser without an account or multiplayer server. Multiplayer, motorcycles, full mechanical damage, fully modeled interiors and native-quality ray-traced rendering are outside this build.
+The cockpit uses a dashboard overlay. High and Ultra capture the surrounding streets in a 128-pixel cube map for the player car. The lighter driving modes use a prefiltered sky. Coastal water adds a reduced-resolution mirrored camera. Weather and sky simulation are approximate. The road streams in chunks on the main thread and a fast drive may reveal distant geometry loading. The game runs entirely in the browser without an account or multiplayer server. Direct two-player cruising is experimental. Motorcycles are traffic vehicles. Full mechanical damage, fully modeled interiors and ray tracing are outside this build.
 
 ## Rendering
 

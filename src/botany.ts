@@ -1,3 +1,4 @@
+import { registerBatch } from "./visibility";
 import { treeMeshes } from "./trees";
 import { T, V, shape, tex, canvas } from "./mesh";
 import { plantWidth } from "./planting";
@@ -193,19 +194,21 @@ export function botany(seed: number) {
         canopy.computeBoundingSphere();
       }
     });
-    set(
+    const f = set(
       ground,
       fern,
       frond,
       border.filter((_, i) => i % 2 === 0),
       false,
     );
-    set(
+    const b = set(
       ground,
       bush,
       small,
       border.filter((_, i) => i % 2 !== 0),
       false,
     );
+    if (f) registerBatch(parent, f, true);
+    if (b) registerBatch(parent, b, true);
   };
 }

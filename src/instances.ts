@@ -1,3 +1,4 @@
+import { registerBatch } from "./visibility";
 import { T } from "./mesh";
 import {
   abs,
@@ -96,7 +97,7 @@ export class Instances {
               : d > (lod === 0 ? 150 : 133)
                 ? 1
                 : 0;
-          mesh.count = [full, mid, far][lod];
+          mesh.userData.detailCount = mesh.count = [full, mid, far][lod];
         });
       }
       for (let i = 0; i < items.length; i += 9) {
@@ -131,6 +132,7 @@ export class Instances {
       mesh.receiveShadow = mesh.castShadow = shadow;
       mesh.computeBoundingSphere();
       parent.add(mesh);
+      if (parent.userData.city) registerBatch(parent, mesh);
     }
   }
 }

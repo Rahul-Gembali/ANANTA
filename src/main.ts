@@ -1,3 +1,8 @@
+import { together } from "./together";
+import { studio } from "./studio";
+import { Trip, validTrip, clock } from "./trip.ts";
+
+import { batchView } from "./visibility";
 import { subdivisions } from "./contacts.ts";
 import { cityExitAt, cityRecovery } from "./districts.ts";
 import { fragments } from "./fragments";
@@ -55,6 +60,10 @@ if (!Array.isArray(o.paint) || !routes[o.route] || !cars[o.car])
 const lastHighway = o.route === 3 ? 0 : o.route;
 o.route = 3;
 function migratePaint() {
+  if (!validTrip(o.tripPlan)) o.tripPlan = fresh().tripPlan;
+  o.customPaint = cars.map((_, i) =>
+    /^#[0-9a-f]{6}$/i.test(o.customPaint?.[i]) ? o.customPaint[i] : "",
+  );
   o.paint = cars.map((car, i) => (car.colors[o.paint[i]] ? o.paint[i] : 0));
 }
 migratePaint();
@@ -66,7 +75,12 @@ function persist(key = saved) {
     return false;
   }
 }
-const ui = interfaceFor(o),
+const trip = new Trip(),
+  film = studio();
+const bestKey = (legs = o.tripPlan) =>
+  saved + "-pb-" + JSON.stringify([o.car, o.seed, o.physics, legs]);
+const best = () => Number(read(bestKey())) || 0;
+const ui = interfaceFor(o, trip, best),
   audio = sound(),
   drawHud = instruments();
 const intro = $("#load");
@@ -122,6 +136,7 @@ async function run() {
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(46, 1, 0.044, 1200);
   cam.layers.enable(1);
+  const partner = together(scene);
   const probe = paintProbe(renderer, scene);
   const land = world(scene),
     atm = sky(scene, software),
@@ -136,6 +151,31 @@ async function run() {
   const compose = lens(renderer, scene, cam);
   const shadows = sunCascades(atm.sun, cam, renderer);
   let player = vehicle(o.car, o.paint[o.car]);
+  function paintCar() {
+    const m = player.paint;
+    m.color.set(o.customPaint[o.car] || cars[o.car].colors[o.paint[o.car]]);
+    const [gloss, metal, coat] = {
+      Matte: [0.76, 0.21, 0.09],
+      Satin: [0.39, 0.48, 0.31],
+      Metallic: [0.18, 0.86, 0.89],
+    }[o.finish] || [o.car >= 3 ? 0.115 : 0.125, 0.52, 1];
+    m.roughness = gloss;
+    m.metalness = metal;
+    m.clearcoat = coat;
+    m.clearcoatRoughness = gloss * 0.32;
+    if (o.car >= 3) {
+      m.userData.gloss ??= m.roughnessNode;
+      m.userData.metal ??= m.metalnessNode;
+      m.roughnessNode = m.userData.gloss;
+      m.metalnessNode = m.userData.metal;
+      if (o.finish !== "Gloss") {
+        m.roughnessNode = (m.roughnessNode as any).mul(0.42).add(gloss * 0.58);
+        m.metalnessNode = (m.metalnessNode as any).mul(0.36).add(metal * 0.64);
+      }
+      m.needsUpdate = true;
+    }
+    lastFrame = "";
+  }
   scene.add(player.root);
   let road = new Road(0),
     p = initial(road),
@@ -167,12 +207,15 @@ async function run() {
     camYaw = p.yaw;
   let lastTime = performance.now();
   let exitRoute = lastHighway;
-  let lastFrame = "";
+  let lastFrame = "",
+    oldView = 0,
+    oldYaw = 0;
+  paintCar();
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
     persist();
     clear();
-    if (play && !dialog.open) show("pause");
+    if (play && !dialog.open && !film.open) show("pause");
     notify("Graphics paused");
   });
   canvas.addEventListener("webglcontextrestored", () => {
@@ -192,6 +235,7 @@ async function run() {
   function rebuild() {
     clean(player.root);
     player = vehicle(o.car, o.paint[o.car]);
+    paintCar();
     scene.add(player.root);
   }
   function resize() {
@@ -231,7 +275,10 @@ async function run() {
     notify(views[view]);
   }
   let startDistance = 0;
-  function setMode(value, keep = false) {
+  function setMode(value, keep = false, stage = false) {
+    if (!stage) Object.assign(trip, new Trip());
+    film.recorder.reset();
+    $("#progress").textContent = "";
     const old = p;
     play = value;
     if (play && o.route !== 3) exitRoute = o.route;
@@ -268,6 +315,8 @@ async function run() {
     ui.show(page, play, api);
   }
   function recover() {
+    film.recorder.reset();
+    if (trip.current && trip.started) trip.penalty += 3;
     fx.reset();
     debris.reset();
     tracks.reset();
@@ -300,8 +349,96 @@ async function run() {
   function act(a) {
     lastFrame = "";
     audio.start();
+    if (a === "pair") {
+      show("pair");
+      $("#panel").insertAdjacentHTML("beforeend", partner.text());
+      partner.refresh();
+      return;
+    }
+    if (dialog.open && partner.command(a)) return;
+    if (film.open) {
+      if (a === "leaveStudio" || a === "pause" || a === "close") {
+        film.stop();
+        view = oldView;
+        camYaw = oldYaw;
+        lookReset();
+        clear();
+      } else if (a === "angle" || a === "camera") {
+        const choices = [7, 6, 8, 0];
+        view = choices[(choices.indexOf(view) + 1) % choices.length];
+        $("[data-act=angle]").textContent = views[view];
+        lookReset();
+      } else if (a === "wide" || a === "tight")
+        zoom = clamp(zoom + (a === "wide" ? 0.14 : -0.14), 0.52, 1.9);
+      else film.act(a);
+      return;
+    }
+    if (a === "photo" || a === "replay") {
+      if (a === "replay" && film.recorder.duration < 0.2) {
+        notify("Drive a little longer to record a replay");
+        if (dialog.open) dialog.close();
+        return;
+      }
+      if (dialog.open) dialog.close();
+      clear();
+      audio.play(p, o, 0, false, false, false);
+      film.recorder.capture(
+        t,
+        p,
+        fleet.fleet,
+        lightsOn(),
+        signal,
+        weather(),
+        o.time,
+        true,
+      );
+      oldView = view;
+      oldYaw = camYaw;
+      view = a === "photo" ? 6 : 7;
+      lookReset();
+      $("[data-act=angle]").textContent = views[view];
+      film.start(a === "replay");
+      return;
+    }
+    if (a === "addLeg" || /^drop[0-7]$/.test(a)) {
+      if (a === "addLeg" && o.tripPlan.length < 8)
+        o.tripPlan.push({ route: 2, km: 2 });
+      if (a !== "addLeg" && o.tripPlan.length > 1)
+        o.tripPlan.splice(+a.slice(-1), 1);
+      persist();
+      show("plan");
+      return;
+    }
+    if (a === "factory") {
+      o.customPaint[o.car] = "";
+      o.finish = "Gloss";
+      paintCar();
+      persist();
+      ui.draw(play);
+      show("settings");
+      return;
+    }
+    if (a === "beginTrip" || a === "again") {
+      if (dialog.open) dialog.close();
+      if (a === "again") o.tripPlan = trip.legs.map((l) => ({ ...l }));
+      trip.start(o.tripPlan);
+      o.route = trip.current.route;
+      setMode(true, false, true);
+      persist();
+      notify("Stage 1 · " + routes[o.route]);
+      return;
+    }
+    if (a === "endTrip") Object.assign(trip, new Trip());
     if (
-      ["pause", "keys", "route", "settings", "weather", "views"].includes(a)
+      [
+        "pause",
+        "keys",
+        "route",
+        "settings",
+        "weather",
+        "views",
+        "plan",
+      ].includes(a)
     ) {
       show(a);
       return;
@@ -309,6 +446,7 @@ async function run() {
     if (dialog.open) dialog.close();
     if (a === "drive") setMode(true);
     if (a === "garage") {
+      partner.network.close();
       o.route = 3;
       setMode(false);
     }
@@ -318,7 +456,8 @@ async function run() {
     }
     if (a.startsWith("color")) {
       o.paint[o.car] = Number(a.slice(-1));
-      player.paint.color.set(cars[o.car].colors[o.paint[o.car]]);
+      o.customPaint[o.car] = "";
+      paintCar();
     }
     if (a.startsWith("setroute")) {
       o.route = Number(a.slice(-1));
@@ -418,6 +557,24 @@ async function run() {
     if (e.target === dialog) act("close");
   });
   dialog.addEventListener("input", (e) => {
+    const changed = e.target as HTMLInputElement;
+    if (changed.id === "customPaint") {
+      o.customPaint[o.car] = changed.value;
+      paintCar();
+      persist();
+      ui.draw(play);
+      return;
+    }
+    if (changed.dataset.leg != null) {
+      o.tripPlan[+changed.dataset.leg][changed.dataset.field] = Number(
+        changed.value,
+      );
+      $("#bestTime").textContent = best()
+        ? "Personal best · " + clock(best())
+        : "Set a personal best with this car and itinerary.";
+      persist();
+      return;
+    }
     const field = e.target as HTMLInputElement,
       k = field.dataset.set;
     if (!k) return;
@@ -427,6 +584,8 @@ async function run() {
         : field.type === "range"
           ? +field.value
           : field.value;
+    if (k === "finish") paintCar();
+    if (k === "solo" || k === "traffic") film.recorder.reset();
     if (k === "collisions" && !o.collisions) clearImpact(p);
     if (k === "solo" && o.solo) fleet.reset();
     if (k === "autoLights") lightOverride = null;
@@ -485,6 +644,8 @@ async function run() {
           KeyX: "hazard",
           KeyQ: "left",
           KeyE: "right",
+          KeyO: "photo",
+          KeyY: "replay",
           KeyU: "hud",
           KeyM: "sound",
         }[e.code]
@@ -502,13 +663,13 @@ async function run() {
   window.addEventListener("keyup", (e) => held.delete(e.code));
   window.addEventListener("blur", () => {
     clear();
-    if (play && !dialog.open) show("pause");
+    if (play && !dialog.open && !film.open) show("pause");
   });
   window.addEventListener("pagehide", () => persist());
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       clear();
-      if (play && !dialog.open) show("pause");
+      if (play && !dialog.open && !film.open) show("pause");
       persist();
     }
   });
@@ -556,10 +717,11 @@ async function run() {
   };
   const measure = meter();
   function frame(now: number) {
-    measure(now, play && !dialog.open, o.stats);
+    measure(now, play && !dialog.open && !film.open, o.stats);
     const pad = pollPad(act, play, dialog.open);
     if (
       !first &&
+      !film.open &&
       (!play || dialog.open) &&
       width === innerWidth &&
       height === innerHeight &&
@@ -588,6 +750,7 @@ async function run() {
           o.roadMirror,
           o.wetness,
           o.weatherIntensity,
+          o.mountainSnow,
           o.volumetric,
           o.caustics,
           o.flakes,
@@ -608,7 +771,15 @@ async function run() {
     }
     const dt = clamp((now - lastTime) / 1000, 0, 0.115);
     lastTime = now;
-    const active = play && !dialog.open;
+    const active = play && !dialog.open && !film.open;
+    const live = p,
+      liveTime = t;
+    const shot = film.open ? film.sample(dt) : null;
+    if (shot) {
+      p = shot.driver;
+      t = shot.t;
+      camYaw = p.yaw;
+    }
     if (active) {
       frames++;
       sample += Math.min(1, dt);
@@ -616,7 +787,8 @@ async function run() {
         if (o.quality === "Auto") {
           let fps = frames / sample;
           auto = clamp(
-            auto + (fps < 26 ? -0.1 : fps > 38 ? 0.06 : 0),
+            auto +
+              (fps < 28 ? -0.16 : fps < 44 ? -0.08 : fps >= 58 ? 0.045 : 0),
             1,
             touch ? 1.6 : 1.45,
           );
@@ -625,11 +797,12 @@ async function run() {
       }
     }
     resize();
-    const w = weather(),
+    const w = shot?.sky ?? weather(),
       snow = play ? snowStrength(p.s, road.id, road.seed) : 0,
       mode = {
         ...o,
         weather: w,
+        time: shot?.hour ?? o.time,
         alpine: Math.round(snow * 8) / 8,
         flurry: w === "Clear" && o.mountainSnow ? snow : 0,
         mobile: touch,
@@ -658,6 +831,43 @@ async function run() {
         }
         tracks.sample(p, 0.01, w === "Rain" || w === "Storm", road, o.car);
         acc -= 0.01;
+        film.recorder.capture(
+          t - acc,
+          p,
+          fleet.fleet,
+          lightsOn(),
+          signal,
+          w,
+          o.time,
+        );
+        const finish = trip.tick(p, 0.01);
+        if (finish === "finish") {
+          const key = bestKey(trip.legs);
+          const prior = Number(read(key)) || 0;
+          if (!prior || trip.score < prior)
+            try {
+              localStorage.setItem(key, JSON.stringify(trip.score));
+            } catch {}
+          acc = 0;
+          o.tripPlan = trip.legs.map((q) => ({ ...q }));
+          show("result");
+          break;
+        }
+        if (finish === "leg") {
+          const v = Math.min(p.v, 26),
+            keys = [...held],
+            touch = [...touchKeys],
+            oldCamera = view;
+          o.route = trip.current.route;
+          setMode(true, true, true);
+          view = oldCamera;
+          keys.forEach((k) => held.add(k));
+          touch.forEach(([id, key]) => touchKeys.set(id, key));
+          p.v = v;
+          persist();
+          notify("Stage " + (trip.index + 1) + " · " + routes[o.route]);
+          break;
+        }
         if (road.city && o.cityExit && cityExitAt(p.x, p.s, exitRoute) >= 0) {
           const speed = Math.abs(p.v);
           o.route = cityExitAt(p.x, p.s, exitRoute);
@@ -680,7 +890,8 @@ async function run() {
     const ox = nearest(p.x, 500),
       os = nearest(p.s, 500);
     land.stream(road, p.x, p.s, ox, os, !play, low, mode, t);
-    if (play) fleet.draw(road, ox, os, lightsOn(), p);
+    if (play)
+      fleet.draw(road, ox, os, shot?.lights ?? lightsOn(), p, t, shot?.traffic);
     atm.draw(mode, !play);
     renderer.toneMapping = o.aces ? T.ACESFilmicToneMapping : T.NoToneMapping;
     renderer.toneMappingExposure = 1.08;
@@ -692,29 +903,49 @@ async function run() {
     player.root.rotation.z = play ? p.bank : 0;
     const which = down("KeyB") ? 4 : view,
       inside = play && (which === 1 || which === 5);
-    const lights = lightsOn();
+    const lights = shot?.lights ?? lightsOn();
 
-    debris.update(
-      p,
-      road,
-      o.car,
-      active ? dt : 0,
-      ox,
-      os,
-      play && o.damage && o.collisions,
-    );
+    if (active && partner.network.connected())
+      partner.network.send(
+        p,
+        road,
+        o.car,
+        "#" + player.paint.color.getHexString(),
+        lights,
+      );
+    partner.draw(p, road, ox, os, dt, play && !shot, o.solo);
+    if (!shot)
+      debris.update(
+        p,
+        road,
+        o.car,
+        active ? dt : 0,
+        ox,
+        os,
+        play && o.damage && o.collisions,
+      );
     if (active) tracks.draw(ox, os);
     if (active) fx.update(p, road, dt, ox, os, w, lights);
     player.update(
       p,
       p.braking > 0.035,
       play ? lights : true,
-      Math.sin(t * 7) > 0 ? signal : 0,
+      Math.sin(t * 7) > 0 ? (shot?.signal ?? signal) : 0,
       inside,
       low && !play,
       o.damage && o.collisions,
     );
-    audio.play(p, mode, input.gas, inside, down("KeyH"), active, fleet.fleet);
+    audio.play(
+      p,
+      mode,
+      input.gas,
+      inside,
+      down("KeyH"),
+      active && !dialog.open,
+      fleet.fleet,
+      road,
+      signal,
+    );
     if (!play) {
       const tall = width / height < 1.02;
       cam.fov = tall ? 43 : 33;
@@ -767,7 +998,10 @@ async function run() {
           .add(V(0, up, 0));
       let dest;
       if (orbit) {
-        const d = (which === 8 ? 14 : which === 7 ? 10 : o.camDist) * zoom,
+        const d =
+            (which === 8 ? 14 : which === 7 ? 10 : o.camDist) *
+            zoom *
+            (shot && cam.aspect < 0.7 ? 1.23 : 1),
           h = which === 8 ? 14 : which === 7 ? 1.5 : 2.5;
         const angle = clamp(tilt, -0.18, 1.3);
         cam.position.copy(
@@ -829,19 +1063,23 @@ async function run() {
     atm.follow(cam, pos);
     for (let k of ["#navigation", "#status", "#speed"])
       $(k).hidden = !o.display;
-    drawHud(
-      p,
-      o,
-      road,
-      t,
-      which,
-      mode.flurry > 0 && o.weatherIntensity > 0 ? "Flurries" : w,
-      lights,
-      signal,
-      !play,
-      wipers,
-      low,
-    );
+    if (!shot)
+      drawHud(
+        p,
+        o,
+        road,
+        t,
+        which,
+        mode.flurry > 0 && o.weatherIntensity > 0 ? "Flurries" : w,
+        lights,
+        signal,
+        !play,
+        wipers,
+        low,
+        fleet.fleet,
+      );
+    if (trip.current || $("#progress").textContent)
+      $("#progress").textContent = trip.summary(p);
     const sig = [
       play,
       o.route,
@@ -880,12 +1118,24 @@ async function run() {
       o.clouds,
       o.quality,
     ].join(",");
-    if (first || active || lastFrame !== sig) {
+    if (first || active || shot || lastFrame !== sig) {
       renderer.updateFrame(dt);
       const refreshSun = shadows(mode, land.revision, ox, os);
       smoke.update(p, road, active ? dt : 0, ox, os, mode, input, atm, low);
       updateSurfaces(atm, mode, low);
       land.light(cam, atm, mode);
+      // Keep all potential shadow casters and reflection contributors.
+      const single =
+        low &&
+        !mode.shadows &&
+        (!mode.planar || !land.water.visible) &&
+        (!mode.roadMirror || (!["Storm", "Rain"].includes(w) && !o.wetness));
+      const frustum = single ? batchView(cam) : null;
+      for (const g of land.chunks.values())
+        if (g.userData.compact) {
+          for (const select of g.userData.compact)
+            select(cam.position, frustum, single || !road.city);
+        }
       drawRain(cam, pos, road, p.s, ox, os, t, mode, low, !play);
       probe(player, mode, atm, play, t, low, road.id);
 
@@ -893,7 +1143,13 @@ async function run() {
       drops(cam, p, mode, t, active ? dt : 0, ox, os, low, inside, lights);
       refreshSun?.();
       compose(p, player, atm, mode, t, dt, play, low, ox, os, which, lights);
+      if (active) land.prefetch(road, p.s, p.v * Math.cos(p.yaw), low);
+      if (shot) film.export(canvas);
       lastFrame = sig;
+    }
+    if (shot) {
+      p = live;
+      t = liveTime;
     }
     if (first) {
       reveal();
@@ -906,6 +1162,10 @@ async function run() {
   if (import.meta.env.DEV)
     (window as any).inspectDrive = () => ({
       p,
+      trip,
+      film,
+      o,
+      partner,
       api,
       road,
       play,
