@@ -19,6 +19,7 @@ import {
 import { panels } from "./damage.ts";
 import { playerHulls } from "./contact.ts";
 import { cars } from "./drive.ts";
+import { positionLocal, uniform, vec3 } from "three/tsl";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 // @vehicle/batch — collapse fixed details sharing a material into one draw call
@@ -89,7 +90,7 @@ export function vehicle(id, paintIndex) {
     pivot.position.set(side * 0.943, wy, z);
     root.add(pivot);
     pivot.add(wheel);
-    wheels.push({ pivot, wheel, front: z < 0 });
+    wheels.push({ pivot, wheel, index: (z < 0 ? 0 : 2) + (side > 0 ? 1 : 0) });
     const disk = (m, x, r, d) => {
       let obj = place(wheel, new T.CylinderGeometry(r, r, d, 44), m, x * side);
       obj.rotation.z = Math.PI / 2;
@@ -134,10 +135,24 @@ export function vehicle(id, paintIndex) {
       pivot.position.y = 0.388;
     }
   }
+  const chassisPose = uniform(V());
   let nose: number;
   if (id >= 3) {
     nose = 0.55;
     sportsCar(id, body, paint, led, tail);
+    // The two scanned sports meshes include their tyres. Counter the body
+    // motion at the tread and blend back into the arch, without splitting
+    // triangles or changing the shared paint and damage geometry.
+    const vertex = positionLocal;
+    const tread = vertex.y
+      .smoothstep(0.11, 0.68)
+      .oneMinus()
+      .mul(vertex.x.abs().smoothstep(0.51, 0.68));
+    const offset = vertex.z
+      .mul(chassisPose.x)
+      .sub(vertex.x.mul(chassisPose.z))
+      .sub(chassisPose.y);
+    paint.positionNode = vertex.add(vec3(0, offset.mul(tread), 0));
   } else if (id === 0) {
     paint.roughness = 0.115;
     paint.metalness = 0.5;
@@ -567,24 +582,24 @@ export function vehicle(id, paintIndex) {
     cheap = false,
     showDamage = true,
   ) {
-    body.rotation.z = p.roll * (1 - 0.5 * p.drift);
-    body.rotation.x = p.tilt;
-    // The imported shells have baked wheels, so keep their travel small.
-    if (id >= 3) {
-      body.rotation.z *= 0.35;
-      body.rotation.x *= 0.32;
-    }
-    body.position.y =
-      p.travel * (id >= 3 ? 0.3 : 1) +
-      Math.sin(p.wheel * 0.53) * 0.002 * Math.min(1, Math.abs(p.v) / 12);
+    const amplitude = id >= 3 ? 0.66 : 1;
+    body.rotation.z = p.roll * amplitude;
+    body.rotation.x = p.tilt * amplitude;
+    body.position.y = p.travel * amplitude;
+    chassisPose.value.set(body.rotation.x, body.position.y, body.rotation.z);
     cabin.visible = !interior;
     // Imported supercars have a continuous glass roof and body shell.
     // Use the interior dashboard without obstructing the driver's sightline.
     if (id >= 3) body.visible = !interior;
 
     for (let w of wheels) {
-      w.pivot.rotation.y = w.front ? -p.steer * (0.48 - 0.22 * p.drift) : 0;
-      w.wheel.rotation.x = -(w.front ? p.wheel : p.rearWheel);
+      const patch = p.corners[w.index];
+      w.pivot.rotation.y = -patch.steer;
+      w.pivot.position.y = (id === 0 ? 0.388 : wy) + patch.offset;
+      w.pivot.rotation.z =
+        (w.index % 2 ? 1 : -1) *
+        Math.max(-0.04, Math.min(0.04, patch.compression * 0.41));
+      w.wheel.rotation.x = -patch.spin;
     }
     led.color.set(lights ? 0xfffbea : 0xc3dbea);
     tail.color.set(brake ? 0xff492d : lights ? 0xff1511 : 0xb11a12);

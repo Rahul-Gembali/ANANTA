@@ -70,10 +70,9 @@ export function instruments() {
             ? routes[biome(p.s, 6, road.seed)]
             : routes[road.id];
       if ($("#way").textContent !== label) $("#way").textContent = label;
-      $("#kmh").textContent = String(Math.round(Math.abs(p.v) * 3.6)).padStart(
-        3,
-        "0",
-      );
+      $("#kmh").textContent = String(
+        Math.round(Math.hypot(p.v, p.side) * 3.6),
+      ).padStart(3, "0");
       $("#gear").textContent = p.gear < 0 ? "R" : p.v === 0 ? "N" : p.gear;
       $("#trip").textContent =
         (p.dist / 1000).toFixed(2) + " KM  ·  " + format(o.time);
@@ -106,6 +105,10 @@ export function instruments() {
       );
       if (p.drift > 0.17 && p.v > 4 && angle >= 6)
         $("#status").textContent = "DRIFT  ·  " + angle + "°";
+      else if (p.absActive > 0 && o.abs) $("#status").textContent += "  ·  ABS";
+      else if (p.tcActive > 0 && o.tractionControl)
+        $("#status").textContent += "  ·  TC";
+      else if (p.bendBrake > 0.7) $("#status").textContent += "  ·  BEND";
       map.clearRect(0, 0, 300, 300);
       map.save();
       map.translate(150, 165);
@@ -152,7 +155,11 @@ export function instruments() {
       c.fillStyle = "#fefefe";
       c.textAlign = "center";
       c.font = "italic 800 " + Math.round(h * 0.056) + 'px "Barlow Condensed"';
-      c.fillText(Math.round(Math.abs(p.v) * 3.6) + " KM/H", x, h * 0.837);
+      c.fillText(
+        Math.round(Math.hypot(p.v, p.side) * 3.6) + " KM/H",
+        x,
+        h * 0.837,
+      );
       c.fillStyle = "#ff6531";
       c.fillRect(x - 0.078 * w, h * 0.857, (w * 0.156 * p.rpm) / 7800, 4);
       c.save();

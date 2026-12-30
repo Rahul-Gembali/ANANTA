@@ -1,3 +1,4 @@
+import { subdivisions } from "./contacts.ts";
 import { cityExitAt, cityRecovery } from "./districts.ts";
 import { fragments } from "./fragments";
 import { skidMarks } from "./skids";
@@ -649,9 +650,13 @@ async function run() {
       acc += dt;
       o.time = (o.time + (dt * o.clock) / 3600) % 24;
       while (acc >= 1 / 100) {
-        drive(p, road, mode, input, 0.01);
-        fleet.step(p, road, mode, 0.01, t - acc + 0.01);
-        tracks.sample(p, 0.01, w === "Rain" || w === "Storm", road);
+        const steps = subdivisions(p, fleet.fleet, mode.collisions),
+          delta = 0.01 / steps;
+        for (let k = 0; k < steps; k++) {
+          drive(p, road, mode, input, delta);
+          fleet.step(p, road, mode, delta, t - acc + (k + 1) * delta);
+        }
+        tracks.sample(p, 0.01, w === "Rain" || w === "Storm", road, o.car);
         acc -= 0.01;
         if (road.city && o.cityExit && cityExitAt(p.x, p.s, exitRoute) >= 0) {
           const speed = Math.abs(p.v);
@@ -683,7 +688,8 @@ async function run() {
     player.root.position.copy(pos);
     player.root.rotation.order = "YXZ";
     player.root.rotation.y = play ? -p.yaw : carAngle;
-    player.root.rotation.x = play ? road.pitch(p.s) * Math.cos(p.yaw) : 0;
+    player.root.rotation.x = play ? p.grade : 0;
+    player.root.rotation.z = play ? p.bank : 0;
     const which = down("KeyB") ? 4 : view,
       inside = play && (which === 1 || which === 5);
     const lights = lightsOn();
@@ -701,7 +707,7 @@ async function run() {
     if (active) fx.update(p, road, dt, ox, os, w, lights);
     player.update(
       p,
-      input.brake || input.hand,
+      p.braking > 0.035,
       play ? lights : true,
       Math.sin(t * 7) > 0 ? signal : 0,
       inside,

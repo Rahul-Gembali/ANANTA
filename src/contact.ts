@@ -1,5 +1,6 @@
 // @physics/contact — position in world metres, velocity in each vehicle's frame.
-import { clamp, type Road } from "./drive.ts";
+import type { Road } from "./drive.ts";
+const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 export type Body = {
   x: number;
   s: number;
@@ -7,6 +8,7 @@ export type Body = {
   v: number;
   side: number;
   spin: number;
+  yawRate?: number;
 };
 export type Hull = { halfWidth: number; halfLength: number; mass: number };
 export const hull = (width: number, length: number, mass: number): Hull => ({
@@ -82,26 +84,32 @@ export function resolve(
   // overlap gives a stable lever arm even when two bumpers are parallel.
   const tx = nz,
     ts = -nx;
-  function face(h: Hull, x: number, z: number, dir: number) {
+  const distance = dx * nx + ds * nz,
+    lateral = dx * tx + ds * ts;
+  const forward =
+    ha.halfLength * Math.abs(ax * nx + az * nz) +
+    ha.halfWidth * Math.abs(az * nx - ax * nz) -
+    depth * 0.5;
+  // Intersect each box with the plane midway through penetration. Clip the
+  // tangent interval against all four faces, including near-parallel bumpers.
+  let lo = -Infinity,
+    hi = Infinity;
+  function clip(offset: number, slope: number, span: number, center: number) {
+    if (Math.abs(slope) < 1e-8) return;
+    const mid = center - offset / slope,
+      range = span / Math.abs(slope);
+    lo = Math.max(lo, mid - range);
+    hi = Math.min(hi, mid + range);
+  }
+  function face(h: Hull, x: number, z: number, d: number, t: number) {
     const along = x * nx + z * nz,
       right = z * nx - x * nz;
-    const d = h.halfLength * Math.abs(along) + h.halfWidth * Math.abs(right);
-    const offset =
-      dir *
-      ((Math.abs(along) > 0.065 ? Math.sign(along) * right * h.halfLength : 0) -
-        (Math.abs(right) > 0.065 ? Math.sign(right) * along * h.halfWidth : 0));
-    const span =
-      (Math.abs(along) <= 0.065 ? h.halfLength : 0) +
-      (Math.abs(right) <= 0.065 ? h.halfWidth : 0);
-    return { d, offset, span };
+    clip(along * d, -right, h.halfLength, t);
+    clip(right * d, along, h.halfWidth, t);
   }
-  const fa = face(ha, ax, az, 1),
-    fb = face(hb, bx, bz, -1);
-  const lateral = dx * tx + ds * ts;
-  const lo = Math.max(fa.offset - fa.span, lateral + fb.offset - fb.span);
-  const hi = Math.min(fa.offset + fa.span, lateral + fb.offset + fb.span);
-  const across = (lo + hi) * 0.5,
-    forward = fa.d - depth * 0.5;
+  face(ha, ax, az, forward, 0);
+  face(hb, bx, bz, forward - distance, lateral);
+  const across = (lo + hi) * 0.5;
   const rx = nx * forward + tx * across,
     rs = nz * forward + ts * across;
   const sx = rx - dx,
@@ -113,8 +121,9 @@ export function resolve(
     bn = ss * nx - sx * nz,
     at = rs * tx - rx * ts,
     bt = ss * tx - sx * ts;
-  const closing =
-    (vaX - vbX) * nx + (vaS - vbS) * nz + a.spin * an - b.spin * bn;
+  const wa = a.spin + (a.yawRate || 0),
+    wb = b.spin + (b.yawRate || 0);
+  const closing = (vaX - vbX) * nx + (vaS - vbS) * nz + wa * an - wb * bn;
   const share = hb.mass / (ha.mass + hb.mass);
   let push = (depth + 0.002) * share;
   if (road && !road.inside(a.x - nx * push, a.s - nz * push)) push = 0;
@@ -126,27 +135,32 @@ export function resolve(
   // Low speed contacts settle. At high speed more energy goes into crush.
   const rebound =
     (0.155 - 0.096 * clamp((closing - 10) / 36)) * clamp((closing - 1) / 8);
-  const impulse =
-    (closing * (1 + rebound)) / (inv + ia * an * an + ib * bn * bn);
-  const tangent =
-    (vaX - vbX) * tx +
-    (vaS - vbS) * ts +
-    a.spin * at -
-    b.spin * bt -
-    impulse * (ia * at * an + ib * bt * bn);
-  const shear = clamp(
-    tangent / (inv + ia * at * at + ib * bt * bt),
-    -0.23 * impulse,
-    0.23 * impulse,
-  );
+  // Joint 2x2 effective mass. A tangential impulse also changes the
+  // separating velocity of a corner. Re-solve when friction reaches its limit.
+  const kn = inv + ia * an * an + ib * bn * bn;
+  const kt = inv + ia * at * at + ib * bt * bt;
+  const cross = ia * an * at + ib * bn * bt;
+  const tangent = (vaX - vbX) * tx + (vaS - vbS) * ts + wa * at - wb * bt;
+  const normal = closing * (1 + rebound);
+  const det = kn * kt - cross * cross;
+  let impulse = (normal * kt - tangent * cross) / det;
+  let shear = (tangent * kn - normal * cross) / det;
+  const friction = 0.23;
+  if (Math.abs(shear) > friction * impulse) {
+    const ratio = friction * Math.sign(shear);
+    impulse = normal / (kn + ratio * cross);
+    shear = ratio * impulse;
+  }
   const ix = nx * impulse + tx * shear,
     iz = nz * impulse + ts * shear;
   a.v -= (ix * ax + iz * az) / ha.mass;
   a.side -= (ix * az - iz * ax) / ha.mass;
   b.v += (ix * bx + iz * bz) / hb.mass;
   b.side += (ix * bz - iz * bx) / hb.mass;
-  a.spin = clamp(a.spin - ia * (an * impulse + at * shear), -2.3, 2.3);
-  b.spin = clamp(b.spin + ib * (bn * impulse + bt * shear), -2.3, 2.3);
+  a.spin = clamp(wa - ia * (an * impulse + at * shear), -2.3, 2.3);
+  b.spin = clamp(wb + ib * (bn * impulse + bt * shear), -2.3, 2.3);
+  if (a.yawRate !== undefined) a.yawRate = 0;
+  if (b.yawRate !== undefined) b.yawRate = 0;
   if (hit) {
     const front = nx * ax + nz * az,
       right = nx * az - nz * ax;

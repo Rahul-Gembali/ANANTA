@@ -1,5 +1,17 @@
 import { addDent, type Dent } from "./damage.ts";
-import { cityRoad, cityExitAt, ringRadius } from "./districts.ts";
+import {
+  chassis,
+  suspensionState,
+  sampleRoad,
+  suspend,
+  tyres,
+  roadGrip,
+  rotateWheels,
+} from "./chassis.ts";
+import { guidance } from "./assistance.ts";
+import { playerHulls } from "./contact.ts";
+import { confine } from "./edges.ts";
+import { cityRoad } from "./districts.ts";
 // @drive/routes — metres, seconds and radians. s increases toward world -Z.
 export const routes = [
   "Konkan Coast",
@@ -67,6 +79,9 @@ export const defaults = {
   traffic: 4,
   physics: "Arcade",
   brakeDrift: true,
+  abs: true,
+  tractionControl: true,
+  bendAssist: true,
   collisions: true,
   damage: true,
   volumeCrash: 65,
@@ -198,6 +213,9 @@ export class Road {
 }
 export function initial(road: Road, s = 0) {
   return {
+    ...suspensionState(),
+    grade: road.pitch(s) * Math.cos(road.yaw(s)),
+    bank: -road.pitch(s) * Math.sin(road.yaw(s)),
     x: road.x(s) - 2.12,
     s,
     yaw: road.yaw(s),
@@ -278,19 +296,23 @@ export function impact(
   p.tilt = clamp(p.tilt + 0.01 * p.pitchRate, -0.076, 0.076);
   p.roll = clamp(p.roll + 0.01 * p.rollRate, -0.09, 0.09);
   p.travelRate = -p.impact * 0.53;
+  // Transmit the shock to the nearest strut first, without permanently
+  // changing alignment or taking steering away from the driver.
+  for (let i = 0; i < 4; i++) {
+    const corner = p.corners[i];
+    const weight =
+      (1 + (i % 2 ? 1 : -1) * x) * (1 + (i < 2 ? -1 : 1) * z) * 0.25;
+    corner.velocity = clamp(
+      corner.velocity - 0.58 * weight * p.impact,
+      -1.3,
+      1.3,
+    );
+  }
   if (damage) {
     p.damage = clamp(p.damage + (strength - 1.4) * 0.017);
     addDent(p.dents, x, z, strength);
   }
 }
-// Per-car wheelbase (m), suspension frequency (rad/s), shift time and lateral response.
-const setup = [
-  [2.81, 13, 0.155, 0.96],
-  [2.87, 16, 0.105, 1.08],
-  [2.87, 10, 0.23, 0.88],
-  [2.68, 17, 0.09, 1.12],
-  [2.75, 15, 0, 1.02],
-];
 const ratios = [0, 0.184, 0.31, 0.462, 0.626, 0.81, 1.02];
 export function clearImpact(p: Driver) {
   p.impact = p.cool = p.scrape = p.spin = p.lastForce = 0;
@@ -319,7 +341,7 @@ function transmission(
       const down = 0.55 + 0.19 * gas;
       while (p.gear < 6 && speed > scale * ratios[p.gear] * up) p.gear++;
       while (p.gear > 1 && speed < scale * ratios[p.gear - 1] * down) p.gear--;
-      if (last > 0 && last !== p.gear) p.shift = setup[car][2];
+      if (last > 0 && last !== p.gear) p.shift = chassis[car].shift;
     }
   }
   const range = electric ? scale : p.gear < 0 ? 15 : scale * ratios[p.gear];
@@ -342,21 +364,14 @@ export function drive(
   dt: number,
 ) {
   const car = cars[opts.car],
-    sim = opts.physics !== "Arcade",
-    wet = opts.grip
-      ? 1 -
-        Math.max(
-          opts.wetness * 0.0026,
-          (({ Rain: 0.23, Storm: 0.36, Snow: 0.41 }[opts.weather] || 0) *
-            opts.weatherIntensity) /
-            80,
-        )
-      : 1;
-  const [wheelbase, spring, shiftTime, agility] = setup[opts.car];
+    sim = opts.physics !== "Arcade";
+  const cfg = chassis[opts.car];
   const old = p.v,
     sign = Math.sign(old),
-    speed = Math.abs(old),
-    tire = car.grip * wet * (input.hand ? 0.36 : 1);
+    speed = Math.abs(old);
+  const wet = roadGrip(opts, speed);
+  const mu = car.grip * wet * (sim ? 11.65 : 14.55);
+  sampleRoad(p, road, cfg, dt);
   // @physics/drift — a short brake tap unloads the rear. Remember the
   // initiating turn so opposite lock catches the slide instead of flipping it.
   const turn = Math.abs(input.turn);
@@ -388,236 +403,174 @@ export function drive(
   p.cool = Math.max(0, p.cool - dt);
   if (!opts.collisions && (p.hit || p.impact || p.scrape)) clearImpact(p);
   p.scrape *= Math.exp(-dt * 9);
-  const gas = clamp(input.gas);
-  p.load = mix(p.load, gas, 1 - Math.exp(-dt * (gas > p.load ? 12 : 7)));
-  const cut = shiftTime
-    ? 1 - 0.67 * Math.sin((Math.PI * p.shift) / shiftTime)
+  const gas = clamp(input.gas),
+    pedal = clamp(input.brake);
+  const auto = guidance(
+    p,
+    road,
+    mu,
+    opts.assist,
+    opts.bendAssist !== false,
+    input.hand || turn > 0.02,
+  );
+  const cut = cfg.shift
+    ? 1 - 0.67 * Math.sin((Math.PI * p.shift) / cfg.shift)
     : 1;
-  let a =
-    gas *
-      cut *
-      (old < -0.3 ? 16 : (32.8 / car.launch) * (1 - 0.5 * clamp(speed / 90))) -
-    input.brake * (old > 0.3 ? 15 * tire * (1 - 0.47 * p.drift) : 4.3);
-  const traction = (sim ? 11.8 : 14.6) * car.grip * wet;
-  p.tyreSlip = clamp((a - traction) / Math.max(traction, 1));
-  a = clamp(a, -traction * 1.11, traction);
-  p.brakeLock = clamp((input.brake * 0.98 - wet * 0.7) * clamp(speed / 12));
-  if (input.hand) a = -sign * Math.min(speed / dt, 8 - 3 * p.drift);
-  const friction =
-    0.52 + 0.00035 * speed * speed + Math.abs(p.steer) * speed * 0.032;
-  if (!a || sign === Math.sign(a)) a -= sign * Math.min(speed / dt, friction);
-  if (!gas && !input.brake && !input.hand && speed > 0.4)
-    a -= sign * (opts.car === 4 ? 1.35 : 0.39 + (1.03 * p.rpm) / 7650);
+  // A positive brake pedal must bring the car to rest before selecting reverse.
+  // Braking wins over throttle when both pedals are held.
+  if (old > 0.2) p.reverseDelay = 0.32;
+  else p.reverseDelay = Math.max(0, p.reverseDelay - dt);
+  const reverse = pedal > 0 && !gas && old <= 0.02 && !p.reverseDelay;
+  const braking = (pedal > 0 && !reverse) || (gas > 0 && old < 0) || input.hand;
+  p.load = mix(
+    p.load,
+    pedal || p.bendBrake > 0 ? 0 : gas,
+    1 - Math.exp(-dt * (gas > p.load ? 14 : 8)),
+  );
+  const throttle = gas * (0.66 + 0.34 * p.load);
+  let request =
+    throttle * cut * (33.5 / car.launch) * (1 - 0.5 * clamp(speed / 90));
+  if (pedal)
+    request = reverse
+      ? -4.3 * pedal
+      : -sign * pedal * 16.4 * (1 - 0.47 * p.drift);
+  else if (gas && old < 0) request = gas * 16;
+  if (input.hand) request = -sign * (8 - 3 * p.drift);
+  if (!braking && !reverse && old > 0) request = Math.min(request, auto.cap);
+  const stopping = braking || p.bendBrake > 0;
+  p.braking = Math.max(
+    !reverse ? pedal : 0,
+    clamp(p.bendBrake / mu),
+    input.hand ? 1 : 0,
+  );
+  const response = counter ? 20 : turn ? 4 + opts.steerSpeed / 12 : 11;
+  p.steer = mix(p.steer, input.turn, 1 - Math.exp(-dt * response));
+  const steer =
+    (p.steer * 0.59 * cfg.agility) /
+    (1 + speed * (sim ? 0.064 : 0.072) + speed * speed * 0.00075);
+  p.wheelAngle = clamp(
+    steer + Math.atan((auto.rate * cfg.base) / Math.max(5, speed)),
+    -0.61,
+    0.61,
+  );
+  if (!stopping && !reverse) {
+    // Leave longitudinal headroom for the requested turn before traction control.
+    const used = clamp(
+      Math.abs((p.v * Math.tan(p.wheelAngle) * speed) / cfg.base) / mu,
+    );
+    if (opts.tractionControl !== false && used > 0.1)
+      request = Math.min(request, mu * Math.sqrt(1 - used * used * 0.78));
+  }
+  const forces = tyres(
+    p,
+    cfg,
+    opts,
+    dt,
+    request,
+    mu,
+    input.hand,
+    stopping,
+    p.wheelAngle,
+    gas,
+  );
+  const drag =
+    0.48 + 0.00035 * speed * speed + Math.abs(p.steer) * speed * 0.031;
+  const engine =
+    !gas && !pedal && !input.hand && speed > 0.4
+      ? opts.car === 4
+        ? 1.35
+        : 0.39 + (1.03 * p.rpm) / 7650
+      : 0;
+  let a = forces.drive - sign * Math.min(speed / dt, drag + engine);
   if (!road.city && speed > 0.45 && !input.hand)
     a -= 9.81 * Math.sin(road.pitch(p.s)) * Math.cos(p.yaw);
   p.v = clamp(old + a * dt, -13, car.speed / 3.6);
-  if (sign * p.v < 0 && speed > 0.08) p.v = 0;
-  p.steer = mix(
-    p.steer,
-    input.turn,
-    1 - Math.exp(-dt * (input.turn ? 4 + opts.steerSpeed / 12 : 10)),
-  );
-  const steer =
-    (p.steer * 0.59) /
-    (1 + speed * (sim ? 0.064 : 0.072) + speed * speed * 0.00075);
-  const demand = (p.v * Math.tan(steer) * agility) / wheelbase;
-  // Friction ellipse. Heavy braking leaves less grip to turn the car.
-  const used = clamp(Math.abs(a) / traction);
-  const corner = Math.sqrt(1 - (sim ? 0.74 : 0.43) * used * used);
-
+  if (sign * p.v < 0 && !reverse) p.v = 0;
+  if ((braking || (!pedal && !gas)) && Math.abs(p.v) < 0.008) p.v = 0;
+  const demand = (p.v * Math.tan(steer)) / cfg.base;
   const maxRate =
-    ((sim ? 11 : 17) * Math.sqrt(tire) * corner) / Math.max(7, speed);
-  let omega = clamp(demand, -maxRate, maxRate) * (input.hand ? 1.65 : 1);
-  const yawLimit = clamp((sim ? 20 : 26) / Math.max(speed, 12), 0.48, 1.48);
-  const yawTarget =
-    clamp(p.steer * 1.55, -1, 1) * yawLimit * (input.hand ? 1.19 : 1);
-  omega = mix(omega, yawTarget, p.drift);
-  if (
-    !road.city &&
-    p.drift < 0.05 &&
-    speed > 3 &&
-    !input.turn &&
-    !input.hand &&
-    opts.assist
-  ) {
-    const t = road.yaw(p.s + sign * speed * 0.32),
-      diff = Math.atan2(Math.sin(t - p.yaw), Math.cos(t - p.yaw));
-    if (Math.abs(diff) < 0.67)
-      omega += clamp(diff * opts.assist * 0.055, -maxRate, maxRate);
-  }
-  // Follow a tangent only after the driver has turned onto the circle.
-  if (
-    road.city &&
-    opts.assist &&
-    p.v > 4 &&
-    !input.hand &&
-    !input.turn &&
-    p.drift < 0.05
-  ) {
-    const error = Math.hypot(p.x, p.s) - ringRadius;
-    if (Math.abs(error) < 9.9) {
-      const a = Math.atan2(p.s, -p.x);
-      const d = Math.cos(a - p.yaw) > 0 ? 1 : -1;
-      const delta = a + (d < 0 ? Math.PI : 0) - p.yaw;
-      const angle = Math.atan2(Math.sin(delta), Math.cos(delta));
-      if (Math.abs(angle) < 0.48)
-        omega += clamp(
-          (angle + d * error * 0.019) * opts.assist * 0.055 +
-            (d * speed) / ringRadius,
-          -maxRate,
-          maxRate,
-        );
-    }
-  }
-  // A little yaw inertia, bypassed when countersteering to catch a slide.
-  p.yawRate = mix(
+    (mu *
+      (sim ? 0.99 : 1.13) *
+      Math.max(0.16, Math.min(1, forces.reserve / mu))) /
+    Math.max(7, speed);
+  const targetRate = clamp(demand + auto.rate, -maxRate, maxRate);
+  const limit = clamp((sim ? 20 : 26) / Math.max(speed, 12), 0.48, 1.48);
+  const slideRate =
+    clamp(p.steer * 1.55, -1, 1) * limit * (input.hand ? 1.19 : 1);
+  // The tyre moment acts about the vertical axis. Blend into a kinematic
+  // steering solution when wheel speeds are too low to estimate slip angles.
+  const inertia = (cfg.base * cfg.base + cfg.track * cfg.track * 4) * 0.14;
+  const dynamic =
+    clamp((speed - 4) / 9) *
+    (sim ? 0.68 : 0.39) *
+    (auto.engaged ? 0.14 : 1) *
+    (1 - p.drift);
+  const servo = mix(targetRate, slideRate, p.drift);
+  const natural = p.yawRate + dt * (forces.moment / inertia - p.yawRate * 1.65);
+  const controlled = mix(
     p.yawRate,
-    omega,
+    servo,
     1 -
       Math.exp(
-        -dt * agility * (counter ? 42 : p.drift > 0.1 ? 30 : sim ? 13 : 21),
+        -dt * cfg.agility * (counter ? 43 : p.drift > 0.1 ? 30 : sim ? 14 : 21),
       ),
   );
-  omega = p.yawRate * clamp(speed / 1.5);
+  p.yawRate = mix(controlled, clamp(natural, -maxRate, maxRate), dynamic);
+  const omega = p.yawRate * clamp(speed / 1.5);
   const momentum = Math.hypot(p.v, p.side);
-  // Collision spin rotates the chassis under its momentum until grip returns.
-  if (Math.abs(p.spin) > 0.001) {
-    const angle = p.spin * dt,
-      c = Math.cos(angle),
-      s = Math.sin(angle);
-    const longitudinal = p.v * c + p.side * s;
-    p.side = p.side * c - p.v * s;
-    p.v = longitudinal;
-  }
-  p.yaw += (omega + p.spin) * dt;
+  // Rotate velocity into the new body frame exactly. Yaw by itself never
+  // adds kinetic energy. A collision can still move a stationary car sideways.
+  const delta = (omega + p.spin) * dt,
+    cos = Math.cos(delta),
+    sin = Math.sin(delta);
+  const v = p.v * cos + p.side * sin;
+  p.side = p.side * cos - p.v * sin;
+  p.v = v;
+  p.yaw += delta;
   p.spin *= Math.exp(-3.1 * dt);
-  const grip = mix(tire * (sim ? 5 : 10), wet * (sim ? 2.1 : 1.65), p.drift);
-  p.side += (-omega * p.v - p.side * grip) * dt;
-  // Converting forward speed to lateral speed must not add kinetic energy.
-  if (p.drift > 0) {
-    const scale = Math.min(
-      1,
-      momentum / Math.max(0.01, Math.hypot(p.v, p.side)),
-    );
-    p.side *= scale;
-    p.v *= scale;
-  }
-  p.side = clamp(p.side, -Math.max(12, speed * 0.7), Math.max(12, speed * 0.7));
+  const restoring = -p.side * wet * (sim ? 6 : 10);
+  const normal = mix(
+    restoring,
+    forces.lateral,
+    clamp((speed - 2) / 9) * (auto.engaged ? 0.42 : sim ? 0.84 : 0.62),
+  );
+  const grip = clamp(normal, -mu, mu);
+  const driftForce = -p.side * wet * (counter ? 4.8 : sim ? 2.1 : 1.65);
+  const lateral = mix(grip, driftForce, p.drift);
+  p.side += dt * lateral;
+  const scale = Math.min(
+    1,
+    momentum / Math.max(0.00001, Math.hypot(p.v, p.side)),
+  );
+  p.side *= scale;
+  p.v = clamp(p.v * scale, -13, car.speed / 3.6);
+  if (speed < 1 && !p.spin && Math.abs(p.side) < 0.025) p.side = 0;
   p.slip = clamp(
-    p.tyreSlip * 0.72 +
+    p.tyreSlip * 0.77 +
+      p.brakeLock * 0.62 +
       Math.abs(p.side) / 6 +
       (input.hand ? speed / 16 : 0) +
       p.drift * 0.24,
   );
   if (p.drift > 0) p.v *= Math.exp(-dt * 0.12 * p.drift * p.slip);
-
-  const xx = p.x + (Math.sin(p.yaw) * p.v + Math.cos(p.yaw) * p.side) * dt,
-    ss = p.s + (Math.cos(p.yaw) * p.v - Math.sin(p.yaw) * p.side) * dt;
-  if (
-    road.inside(xx, ss) ||
-    (road.city && opts.cityExit && cityExitAt(xx, ss, 0) >= 0)
-  ) {
-    p.x = xx;
-    p.s = ss;
-  } else {
-    // Slide along the barrier. Only the incoming normal velocity causes
-    // damage, even if the car is travelling fast parallel to the shoulder.
-    const vx = (xx - p.x) / dt,
-      vs = (ss - p.s) / dt;
-    let nx = 0,
-      ns = 0;
-    if (!road.city) {
-      const angle = road.yaw(ss),
-        sign = Math.sign(xx - road.x(ss));
-      nx = sign * Math.cos(angle);
-      ns = -sign * Math.sin(angle);
-    } else if (
-      Math.abs(Math.hypot(p.x, p.s) - ringRadius) <= 9.9 &&
-      Math.abs(Math.hypot(xx, ss) - ringRadius) > 9.9
-    ) {
-      const radius = Math.hypot(xx, ss),
-        outward = Math.sign(radius - ringRadius);
-      nx = (xx / radius) * outward;
-      ns = (ss / radius) * outward;
-    } else if (!road.inside(xx, p.s)) nx = Math.sign(vx);
-    else if (!road.inside(p.x, ss)) ns = Math.sign(vs);
-    else if (Math.abs(vx) > Math.abs(vs)) nx = Math.sign(vx);
-    else ns = Math.sign(vs);
-    const hit = Math.max(0, nx * vx + ns * vs),
-      sn = Math.sin(p.yaw),
-      cs = Math.cos(p.yaw);
-    const right = nx * cs - ns * sn,
-      front = nx * sn + ns * cs;
-    const tangent = vx * ns - vs * nx;
-    if (opts.collisions) {
-      if (hit > 0.03)
-        p.scrape = Math.max(
-          p.scrape,
-          clamp((Math.abs(tangent) - 3) / 19) * clamp(hit * 6),
-        );
-      // Corner strikes load the leading edge of the panel.
-      const flank = Math.abs(right) > Math.abs(front);
-      impact(
-        p,
-        hit,
-        opts.damage,
-        flank ? Math.sign(right) : clamp(right * 1.8, -0.93, 0.93),
-        flank ? clamp(-front * 2, -0.91, 0.91) : -Math.sign(front),
-        Math.abs(tangent),
-      );
-    }
-    const slide =
-      tangent -
-      Math.sign(tangent) *
-        Math.min(Math.abs(tangent), hit * (opts.collisions ? 0.18 : 0));
-    const bounce = opts.collisions
-      ? hit * (0.155 - 0.102 * clamp(hit / 39)) * clamp((hit - 1) / 6)
-      : 0;
-    const ux = slide * ns - bounce * nx,
-      us = -slide * nx - bounce * ns;
-    p.v = ux * sn + us * cs;
-    p.side = ux * cs - us * sn;
-    if (opts.collisions)
-      p.spin = clamp(p.spin - right * front * hit * 0.072, -1.65, 1.65);
-    else if (!road.city) {
-      const angle = road.yaw(p.s);
-      const diff = angle - p.yaw;
-      p.yaw +=
-        Math.atan2(
-          Math.sin(diff) * Math.sign(Math.cos(diff)),
-          Math.abs(Math.cos(diff)),
-        ) * clamp(dt * 6);
-    }
-    if (!road.city) {
-      p.s += us * dt;
-      const center = road.x(p.s);
-      p.x = center + clamp(p.x + ux * dt - center, -8.53, 8.53);
-    } else if (road.inside(p.x + ux * dt, p.s + us * dt)) {
-      p.x += ux * dt;
-      p.s += us * dt;
-    }
-  }
-  p.dist += Math.abs(p.v) * dt;
-  p.wheel += (p.v * dt) / 0.36;
-  // The driven axle can spin during a stationary burnout or lock in a slide.
-  p.rearWheel += input.hand
-    ? (input.gas * p.rpm * dt) / 102
-    : ((p.v * dt) / 0.36) * (1 + p.drift * input.gas * 0.45);
-  // Damped suspension integrates longitudinal and lateral weight transfer.
-  const acc = clamp((p.v - old) / dt, -17, 15);
-  const pitch = acc * (opts.car === 2 ? 0.0036 : 0.00255);
-  const roll = clamp(
-    omega * p.v * (opts.car === 2 ? 0.004 : 0.00285),
-    -0.075,
-    0.075,
+  suspend(p, cfg, dt, (p.v - old) / dt, lateral);
+  p.x += (Math.sin(p.yaw) * p.v + Math.cos(p.yaw) * p.side) * dt;
+  p.s += (Math.cos(p.yaw) * p.v - Math.sin(p.yaw) * p.side) * dt;
+  const hit = confine(
+    p,
+    road,
+    playerHulls[opts.car],
+    opts.collisions,
+    opts.cityExit,
   );
-  const stiffness = spring * spring,
-    damping = 1.38 * spring;
-  p.pitchRate += ((pitch - p.tilt) * stiffness - p.pitchRate * damping) * dt;
-  p.rollRate += ((roll - p.roll) * stiffness - p.rollRate * damping) * dt;
-  p.tilt = clamp(p.tilt + p.pitchRate * dt, -0.076, 0.076);
-  p.roll = clamp(p.roll + p.rollRate * dt, -0.09, 0.09);
-  p.travelRate += (-p.travel * stiffness * 1.7 - p.travelRate * damping) * dt;
-  p.travel = clamp(p.travel + p.travelRate * dt, -0.044, 0.044);
+  if (hit) {
+    p.scrape = Math.max(
+      p.scrape,
+      clamp((hit.scrape - 3) / 19) * clamp(hit.force * 6),
+    );
+    impact(p, hit.force, opts.damage, hit.x, hit.z, hit.scrape);
+  }
+  p.dist += Math.hypot(p.v, p.side) * dt;
+  rotateWheels(p, cfg, dt, input.hand, gas);
   transmission(p, opts.car, gas, input.hand, dt);
 }

@@ -1,7 +1,6 @@
 import { T, clean } from "./mesh";
 import {
   clamp,
-  impact,
   nearest,
   rand,
   Road,
@@ -9,7 +8,7 @@ import {
   type defaults,
 } from "./drive.ts";
 import { vehicleLevels, fleetCar } from "./fleetModels";
-import { playerHulls, trafficHulls, resolve } from "./contact.ts";
+import { contacts } from "./contacts.ts";
 
 // @traffic/lanes — velocities are local to each car. The lane controller
 // returns displaced cars gradually, leaving contact impulses free to move them.
@@ -86,6 +85,9 @@ export function traffic(scene: T.Scene) {
         336,
       );
       if (Math.abs(u) > 336) u = ((u + 336 + 672) % 672) - 336;
+      // Wrapping near a city corner can otherwise materialise a car inside
+      // the player. Place that car on the far half of its own street.
+      if (Math.abs(u - (q.cross ? p.x : p.s)) < 22) u += u > 0 ? -225 : 225;
     }
     q.x = q.cross ? u : (road.city ? q.base : road.x(u)) + q.lane;
     q.s = q.cross ? q.base - q.lane : u;
@@ -93,8 +95,9 @@ export function traffic(scene: T.Scene) {
     q.v = road.city ? 8 : 16;
     q.side = q.spin = q.reaction = 0;
     q.ghost = false;
+    q.brake = 0;
   }
-  const contact = { x: 0, z: 0, deltaV: 0, scrape: 0 };
+
   function step(
     p: Driver,
     road: Road,
@@ -147,8 +150,15 @@ export function traffic(scene: T.Scene) {
           a.base === q.base
         ) {
           const gap = ((a.cross ? a.x : a.s) - u) * q.d;
-          if (gap > 0 && gap < 38)
-            goal = Math.min(goal, Math.max(0, a.v + (gap - 13) * 0.8));
+          if (gap > 0 && gap < 85) {
+            const leader = Math.max(0, a.v * Math.cos(a.yaw - target));
+            const room = gap - 5.8;
+            goal = Math.min(
+              goal,
+              Math.max(0, leader + (room - 2 - q.v * 0.6) * 0.9),
+              Math.sqrt(Math.max(0, leader * leader + 15 * room)),
+            );
+          }
         }
       if (road.city) {
         const stop = (nearest(u) - u) * q.d;
@@ -164,7 +174,7 @@ export function traffic(scene: T.Scene) {
         !q.ghost &&
         Math.abs(lateral - q.lane) < 1.95 &&
         gap > 0 &&
-        gap < 52
+        gap < 95
       ) {
         const leader = Math.max(0, p.v * Math.cos(p.yaw - target));
         goal = Math.min(
@@ -180,57 +190,7 @@ export function traffic(scene: T.Scene) {
       q.x += dt * (Math.sin(q.yaw) * q.v + Math.cos(q.yaw) * q.side);
       q.s += dt * (Math.cos(q.yaw) * q.v - Math.sin(q.yaw) * q.side);
     }
-    // Two passes for multi-car contacts. Damage feedback has its own timer.
-    let strongest = 0,
-      hx = 0,
-      hz = 0,
-      scrape = 0;
-    for (let pass = 0; pass < 2; pass++) {
-      for (let i = 0; i < count; i++) {
-        const q = fleet[i];
-        for (let j = i + 1; j < count; j++) {
-          const b = fleet[j];
-          const closing = resolve(q, trafficHulls[q.id], b, trafficHulls[b.id]);
-          if (closing > 4)
-            q.reaction = b.reaction = clamp(closing * 0.023, 0.16, 0.8);
-        }
-        // Wait for an overlapping car to clear on re-enable. Never eject the player.
-        if (!o.collisions || q.ghost) {
-          q.ghost =
-            resolve(
-              p,
-              playerHulls[o.car],
-              q,
-              trafficHulls[q.id],
-              undefined,
-              undefined,
-              true,
-            ) > 0;
-          continue;
-        }
-        const hit = resolve(
-          p,
-          playerHulls[o.car],
-          q,
-          trafficHulls[q.id],
-          road,
-          contact,
-        );
-        if (hit > 1.25) {
-          q.brake = 0.8;
-          q.reaction = clamp(hit * 0.027, 0.15, 0.88);
-          if (contact.scrape > 4)
-            p.scrape = Math.max(p.scrape, clamp(contact.scrape / 22));
-        }
-        if (hit > 0 && contact.deltaV > strongest) {
-          strongest = contact.deltaV;
-          hx = contact.x;
-          hz = contact.z;
-          scrape = contact.scrape;
-        }
-      }
-    }
-    if (strongest > 1.25) impact(p, strongest, o.damage, hx, hz, scrape);
+    contacts(p, fleet, road, o);
   }
   function pool(id, obj, tier) {
     const key = id + 10 * tier;

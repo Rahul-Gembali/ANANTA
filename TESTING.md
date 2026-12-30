@@ -2,6 +2,10 @@
 
 Run `npm test` for deterministic generation, road bounds, vehicle dynamics, cosmetic damage, electronic speed limits, city exits and extended driving. The distance test advances the simulation without rendering. It measures logic and does not test memory or GPU throughput.
 
+Run `node --test test/chassis.mjs` to isolate suspension, grip, braking, corner assistance and collision tests. The five-minute Grand Tour test holds full throttle without steering or traffic in both handling modes. It requires zero impacts with default assists. Check the distance covered as well as impacts when tuning corner speed. The collision tests include a six-car pileup, a tight junction, overlap when re-enabling crashes and seeded angled impacts that check the total kinetic energy of both cars.
+
+For a manual check, drive the same bend with **Slow for bends** on and off. With steering assist on and steering released, the BEND indicator should accompany automatic braking. Steer to take over. Check hard stops on clear, wet and snowy roads with weather grip on. Repeat a brake-and-turn drift above 30 km/h in clear weather and rain, then countersteer to recover. On a kerb or angled hit, watch for suspension movement on the struck side and check that repairing the car clears dents.
+
 Run `npm run build` for a type check and portable build. To smoke-test a new version, open the portable HTML with the browser console visible.
 
 1. Cycle cars and paint. Confirm the selected model changes. Start driving.

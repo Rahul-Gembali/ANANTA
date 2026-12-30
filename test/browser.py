@@ -36,7 +36,7 @@ with sync_playwright() as runner:
     page.wait_for_function("document.querySelector('#load').hidden", polling=100)
     assert page.locator("#garage").is_visible()
     press("settings")
-    for setting in ["stats","clouds","volumetric","caustics","roadMirror","planar","transmission","aces","flakes","parallax","cascades","smoke","heat","rays","blur","reflect"]:
+    for setting in ["abs","tractionControl","bendAssist","stats","clouds","volumetric","caustics","roadMirror","planar","transmission","aces","flakes","parallax","cascades","smoke","heat","rays","blur","reflect"]:
         assert page.locator(f"[data-set={setting}]").is_checked()
     assert page.locator("a[href*='creativecommons.org']").count() >= 2
     press("close")

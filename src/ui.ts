@@ -246,8 +246,12 @@ export function interfaceFor(o: typeof defaults) {
         "<h4>Driving</h4>" +
         row("Handling", "physics", ["Arcade", "Semi-realistic"]) +
         row("Brake + turn to drift", "brakeDrift") +
+        row("Anti-lock brakes · ABS", "abs") +
+        row("Traction control", "tractionControl") +
         row("Steering response", "steerSpeed") +
         row("Highway & ring assist", "assist") +
+        row("Slow for bends", "bendAssist") +
+        "<p>With steering assist on, release the steering controls to follow highway bends. Slow for bends also adjusts speed to available grip. Steer to take over.</p>" +
         row("Traffic density", "traffic", null, 0, 10) +
         row("Traffic speed km/h", "trafficSpeed", null, 30, 120) +
         row("Auto highway exits", "cityExit") +

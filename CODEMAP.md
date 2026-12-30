@@ -10,7 +10,11 @@ Search the exact symbol or marker in the indicated module. Start with the smalle
 | Rear tyre marks | src/skids.ts | skidMarks |
 | Impact sparks and fragments | src/fragments.ts | fragments |
 | Localized dents, panel deformation and repair | src/damage.ts | addDent, deform, panels |
-| Acceleration, grip, collision response | src/drive.ts | drive, transmission, impact, clearImpact |
+| Acceleration, gears, damage and repair | src/drive.ts | drive, transmission, impact, clearImpact |
+| Suspension, wheel loads, tyre slip, ABS and traction control | src/chassis.ts | suspensionState, sampleRoad, suspend, tyres, rotateWheels |
+| Highway and ring steering, corner speed | src/assistance.ts | guidance, bendSpeed |
+| Multi-car contacts and adaptive time steps | src/contacts.ts | contacts, subdivisions |
+| Road-edge contact and street clearance | src/edges.ts, src/districts.ts | confine, clearance |
 | Car panels, wheels, glass, lamps | src/car.ts | vehicle, @vehicle/body, @vehicle/greenhouse |
 | City architecture, palm trees, highway, materials | src/world.ts | cityCell, palm, asphaltMat, create |
 | Ring, feeders, ramps and recovery | src/districts.ts, src/perimeter.ts | cityRoad, cityExitAt, cityRecovery, feeder, perimeter |
@@ -51,7 +55,7 @@ Search the exact symbol or marker in the indicated module. Start with the smalle
 
 ## Implementation notes
 
-Distances use metres. Simulation time uses seconds. Route progress s increases along negative Z. Vehicle orientation uses yaw in radians. The fixed update is 10 ms. The player and nearby traffic keep absolute coordinates. Drawing subtracts the nearest 500 m grid origin. Highway chunks are 80 m long. City blocks use a 112 m grid with curved cross streets. The 528 m radius ring streams in four quarters. Ramps switch scenes at 592 m. Seed-based placement regenerates previously visited geometry. Materials shared across chunks carry userData.keep. Dispose unshared resources when replacing the vehicle or switching routes.
+Distances use metres. Simulation time uses seconds. Route progress s increases along negative Z. Vehicle orientation uses yaw in radians. The fixed update is 10 ms with up to eight substeps for nearby vehicles. The player and nearby traffic keep absolute coordinates. Drawing subtracts the nearest 500 m grid origin. Highway chunks are 80 m long. City blocks use a 112 m grid with curved cross streets. The 528 m radius ring streams in four quarters. Ramps switch scenes at 592 m. Seed-based placement regenerates previously visited geometry. Materials shared across chunks carry userData.keep. Dispose unshared resources when replacing the vehicle or switching routes.
 
 ## Editing with multiple tools
 

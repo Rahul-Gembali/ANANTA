@@ -1,3 +1,4 @@
+import { chassis } from "./chassis.ts";
 // @vehicle/skids — sample tyre contact at the physics rate, independent of FPS.
 // Two strips share one bounded dynamic buffer. World coordinates survive rebasing.
 import { T } from "./mesh";
@@ -64,21 +65,24 @@ export function skidMarks(scene: T.Scene) {
     mesh.visible = false;
     for (const q of segments) q.born = -100;
   }
-  function sample(p: Driver, dt: number, wet: boolean, road: Road) {
+  function sample(p: Driver, dt: number, wet: boolean, road: Road, id: number) {
     time += dt;
-    if (
-      p.drift < 0.17 ||
-      Math.abs(p.side) < 1.4 ||
-      p.v < 3 ||
-      p.impact > 0.24
-    ) {
+    const sliding =
+      p.drift >= 0.17 && Math.abs(p.side) >= 1.4 ? p.drift * p.slip : 0;
+    const strength = Math.max(sliding, p.tyreSlip, p.brakeLock);
+    if (strength < 0.15 || p.v < 3 || p.impact > 0.24) {
       linked = false;
       return;
     }
     const sin = Math.sin(p.yaw),
       cos = Math.cos(p.yaw);
-    const x = p.x - sin * 1.48,
-      s = p.s - cos * 1.48;
+    const { track, rear } = chassis[id];
+    edges[0] = -track - 0.124;
+    edges[1] = -track + 0.124;
+    edges[2] = track - 0.124;
+    edges[3] = track + 0.124;
+    const x = p.x - sin * rear,
+      s = p.s - cos * rear;
     const d = Math.hypot(x - prev.x, s - prev.s);
     if (linked && d < 0.46) return;
     const q = segments[next];
@@ -89,7 +93,7 @@ export function skidMarks(scene: T.Scene) {
       s,
       sin,
       cos,
-      alpha: (wet ? 0.15 : 0.59) * clamp(p.drift * p.slip * 1.45),
+      alpha: (wet ? 0.15 : 0.59) * clamp(strength * 1.45),
     });
     // Sample heights once on the same 4 m pavement spans as the road.
     for (let i = 0; i < 4; i++) {
