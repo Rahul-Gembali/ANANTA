@@ -1,3 +1,12 @@
+import {
+  Challenge,
+  course,
+  kinds,
+  type Course,
+  type Kind,
+} from "./challenges.ts";
+import { eventHUD, finishEvent } from "./challengeUI";
+import { checkpoints } from "./checkpoints";
 import { cockpit } from "./cabin";
 import { together } from "./together";
 import { studio } from "./studio";
@@ -13,6 +22,7 @@ import { meter } from "./meter";
 import { loadBotany } from "./botany";
 import { lens } from "./lens";
 import "./style.css";
+import "./challenges.css";
 import { paintProbe } from "./paint";
 import { loadFleet } from "./fleetModels";
 import { tyreSmoke } from "./smoke";
@@ -137,6 +147,12 @@ async function run() {
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(46, 1, 0.044, 1200);
   cam.layers.enable(1);
+  let run: Challenge | null = null,
+    selected: Course | null = null,
+    pageName = "",
+    results = "";
+  const drawGoals = eventHUD(),
+    markCourse = checkpoints(scene);
   const cabin = cockpit(scene, renderer);
   const partner = together(scene);
   const probe = paintProbe(renderer, scene);
@@ -277,14 +293,24 @@ async function run() {
     notify(views[view]);
   }
   let startDistance = 0;
-  function setMode(value, keep = false, stage = false) {
+  function setMode(
+    value,
+    keep = false,
+    stage = false,
+    event: Challenge | null = null,
+  ) {
+    run = event;
+    drawGoals(null, p, road);
     if (!stage) Object.assign(trip, new Trip());
     film.recorder.reset();
     $("#progress").textContent = "";
     const old = p;
     play = value;
-    if (play && o.route !== 3) exitRoute = o.route;
-    road = new Road(play ? o.route : o.route === 3 ? 3 : 0, o.seed);
+    if (play && !run && o.route !== 3) exitRoute = o.route;
+    road = new Road(
+      play ? o.route : o.route === 3 ? 3 : 0,
+      run?.course.seed ?? o.seed,
+    );
     p = initial(road);
     if (keep) {
       p.damage = old.damage;
@@ -314,7 +340,8 @@ async function run() {
   function show(page) {
     clear();
     audio.play(p, o, false, false, false, false);
-    ui.show(page, play, api);
+    pageName = page;
+    ui.show(page, play, api, run, selected, results);
   }
   function recover() {
     film.recorder.reset();
@@ -326,11 +353,14 @@ async function run() {
     const dist = p.dist,
       damage = p.damage,
       dents = p.dents;
-    if (road.city) {
+    if (run && run.gate && (road.city || p.s >= run.gate.s)) {
+      p = initial(road, Math.max(0, Math.min(p.s, run.gate.s - 42)));
+    } else if (road.city) {
       p = Object.assign(initial(road), cityRecovery(p.x, p.s, p.yaw));
     } else p = initial(road, p.s);
     p.damage = damage;
     p.dents = dents;
+    run?.recover(p);
     p.dist = dist;
     camYaw = p.yaw;
     lookReset();
@@ -351,6 +381,29 @@ async function run() {
   function act(a) {
     lastFrame = "";
     audio.start();
+    if (a === "close" && dialog.open && pageName === "brief") a = "events";
+    if (a.startsWith("brief-")) {
+      const id = a.slice(6) as Kind;
+      if (kinds.includes(id)) {
+        selected = course(id, o.seed);
+        show("brief");
+      }
+      return;
+    }
+    if (a === "launchEvent" || a === "retryEvent") {
+      const entry = a === "retryEvent" ? run?.course : selected;
+      if (!entry) return;
+      if (dialog.open) dialog.close();
+      const next = new Challenge(entry);
+      o.route = next.stage.route;
+      setMode(true, false, false, next);
+      results = "";
+      return;
+    }
+    if (a === "quitEvent" || run?.finished) {
+      run = null;
+      drawGoals(null, p, road);
+    }
     if (a === "pair") {
       show("pair");
       $("#panel").insertAdjacentHTML("beforeend", partner.text());
@@ -434,6 +487,7 @@ async function run() {
     if (
       [
         "pause",
+        "events",
         "keys",
         "route",
         "settings",
@@ -624,6 +678,12 @@ async function run() {
     if (dialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === "Tab") return;
     if (
+      !play &&
+      e.code === "Enter" &&
+      (e.target as HTMLElement).closest("button")
+    )
+      return;
+    if (
       ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(
         e.code,
       )
@@ -653,6 +713,7 @@ async function run() {
         }[e.code]
       : {
           Enter: "drive",
+          KeyC: "events",
           ArrowLeft: "prev",
           ArrowRight: "next",
           KeyM: "sound",
@@ -804,6 +865,7 @@ async function run() {
       snow = play ? snowStrength(p.s, road.id, road.seed) : 0,
       mode = {
         ...o,
+        seed: road.seed,
         weather: w,
         time: shot?.hour ?? o.time,
         alpine: Math.round(snow * 8) / 8,
@@ -843,6 +905,16 @@ async function run() {
           w,
           o.time,
         );
+        const pulse = run?.pulse;
+        const event = run?.tick(p, road, 0.01);
+        if (run && (run.pulse !== pulse || event))
+          audio.cue(!event && run.bad, event === "finish", o);
+        if (event === "finish") {
+          acc = 0;
+          results = finishEvent(run);
+          show("eventResult");
+          break;
+        }
         const finish = trip.tick(p, 0.01);
         if (finish === "finish") {
           const key = bestKey(trip.legs);
@@ -856,22 +928,28 @@ async function run() {
           show("result");
           break;
         }
-        if (finish === "leg") {
+        if (finish === "leg" || event === "stage") {
           const v = Math.min(p.v, 26),
             keys = [...held],
             touch = [...touchKeys],
             oldCamera = view;
-          o.route = trip.current.route;
-          setMode(true, true, true);
+          o.route = run ? run.stage.route : trip.current.route;
+          setMode(true, true, true, run);
           view = oldCamera;
           keys.forEach((k) => held.add(k));
           touch.forEach(([id, key]) => touchKeys.set(id, key));
           p.v = v;
           persist();
-          notify("Stage " + (trip.index + 1) + " · " + routes[o.route]);
+          if (!run)
+            notify("Stage " + (trip.index + 1) + " · " + routes[o.route]);
           break;
         }
-        if (road.city && o.cityExit && cityExitAt(p.x, p.s, exitRoute) >= 0) {
+        if (
+          !run &&
+          road.city &&
+          o.cityExit &&
+          cityExitAt(p.x, p.s, exitRoute) >= 0
+        ) {
           const speed = Math.abs(p.v);
           o.route = cityExitAt(p.x, p.s, exitRoute);
           const keys = [...held],
@@ -1082,6 +1160,7 @@ async function run() {
         low,
         fleet.fleet,
       );
+    if (!shot) drawGoals(run, p, road);
     if (trip.current || $("#progress").textContent)
       $("#progress").textContent = trip.summary(p);
     const sig = [
@@ -1125,6 +1204,7 @@ async function run() {
     ].join(",");
     if (first || active || shot || lastFrame !== sig) {
       cabin.root.visible = false;
+      markCourse(shot ? null : run, road, p, ox, os);
       renderer.updateFrame(dt);
       const refreshSun = shadows(mode, land.revision, ox, os);
       smoke.update(p, road, active ? dt : 0, ox, os, mode, input, atm, low);
@@ -1171,6 +1251,7 @@ async function run() {
   if (import.meta.env.DEV)
     (window as any).inspectDrive = () => ({
       p,
+      run,
       trip,
       film,
       o,

@@ -1,3 +1,5 @@
+import { menu, brief } from "./challengeUI";
+import type { Challenge, Course } from "./challenges.ts";
 import { highways, clock, Trip, itinerary, type Leg } from "./trip.ts";
 import { icon } from "./icons";
 import { cars, routes, defaults, clamp } from "./drive.ts";
@@ -50,7 +52,7 @@ export function interfaceFor(
 ) {
   $("[data-act=prev]").innerHTML = icon("left");
   $("[data-act=next]").innerHTML = icon("right");
-  $("[data-act=drive]").innerHTML = "Start drive" + icon("arrow");
+  $("[data-act=drive]").innerHTML = "Free drive" + icon("arrow");
   $("#turn").innerHTML =
     '<button aria-label="Steer left" data-key="KeyA">' +
     icon("left") +
@@ -120,6 +122,7 @@ export function interfaceFor(
         "</span>" +
         icon("right"));
     if (!play) {
+      card("events", "flag", "Play", "Challenges");
       card("route", names[o.route], "Route", routes[o.route]);
       card(
         "weather",
@@ -169,8 +172,18 @@ export function interfaceFor(
           '">';
     return "<label>" + label + input + "</label>";
   };
-  function show(page, play, api = "") {
+  function show(
+    page,
+    play,
+    api = "",
+    run: Challenge | null = null,
+    selected: Course | null = null,
+    results = "",
+  ) {
     const titles = {
+      events: "Challenges",
+      brief: selected?.name,
+      eventResult: run?.course.name,
       route: "Choose route",
       weather: "Conditions",
       keys: "Controls",
@@ -188,9 +201,18 @@ export function interfaceFor(
       titles[page] +
       button("close", "close", "Close") +
       "</header>";
+    if (page === "events") html += menu(o.seed) + b("plan", "Plan a road trip");
+    if (page === "brief")
+      html += brief(selected, cars[o.car].name, !!run || !!trip.current);
+    if (page === "eventResult") html += results;
     if (page === "pause")
       html +=
         b("close", "Resume drive " + icon("arrow"), "primary") +
+        (run
+          ? b("retryEvent", "Restart " + run.course.name) +
+            b("quitEvent", "End challenge and keep driving")
+          : "") +
+        b("events", "Challenges") +
         b("plan", "Plan a road trip") +
         b("photo", "Photo mode") +
         b("replay", "Instant replay · 12 seconds") +
@@ -289,6 +311,8 @@ export function interfaceFor(
     if (page === "views") html += views.map((v, i) => b("cam" + i, v)).join("");
     if (page === "route")
       html +=
+        (run ? "<p>Switching routes ends your challenge.</p>" : "") +
+        b("events", "Challenges") +
         b("plan", "Plan a road trip", "primary") +
         routes
           .map((v, i) =>
@@ -406,6 +430,7 @@ export function interfaceFor(
     if (page === "keys")
       html +=
         [
+          ["Challenges in garage", "C"],
           ["Accelerate / reverse", "W S / ↑ ↓"],
           ["Steer", "A D / ← →"],
           ["Handbrake", "Space"],
@@ -428,6 +453,15 @@ export function interfaceFor(
           .join("") +
         "<p>At 30 km/h or faster, steer and tap BRAKE to drift. Switch to GAS to hold the slide, or steer the other way to straighten. E-BRK gives a sharper slide.</p><p>On touchscreens, hold GAS or BRAKE and steer with the arrows. Drag the view to orbit. Pinch to zoom. Hold BRAKE after stopping to reverse. Every city street reaches the outer ring. Take the north exit for your last highway, east for Western Ghats, south for Grand Tour or west for Konkan Coast.</p><p>Standard gamepad · triggers for pedals, left stick to steer, A to start or cycle camera, X for handbrake, B to recover and Start to pause.</p>";
     $("#panel").innerHTML = html;
+    if (page === "events")
+      ($("#rallyArt") as HTMLImageElement).src = (
+        $("#load img") as HTMLImageElement
+      ).src;
+    if (["brief", "eventResult"].includes(page))
+      $("#panel header").lastElementChild.setAttribute(
+        "aria-label",
+        page === "brief" ? "Back to challenges" : "Keep driving",
+      );
     if (page === "plan")
       $("#bestTime").textContent = best()
         ? "Personal best · " + clock(best())

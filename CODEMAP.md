@@ -60,6 +60,9 @@ Search the exact symbol or marker in the indicated module. Start with the smalle
 | Minimap, speed, dashboard and particles | src/instruments.ts | instruments, frame |
 | Controller mapping | src/input.ts | pollPad |
 | Keyboard, touch, camera, storage and loop | src/main.ts | act, setMode, frame |
+| Challenge rules, daily seed, medals, personal bests | src/challenges.ts | course, Challenge.tick, recordKey |
+| Challenge menu, objectives and results | src/challengeUI.ts, src/challenges.css | menu, brief, eventHUD, finishEvent |
+| 3D gates and stop boxes | src/checkpoints.ts | checkpoints, marker |
 | Offline build | bundle.mjs | dist/ananta-arcade.html |
 
 ## Implementation notes

@@ -1,0 +1,469 @@
+/* Garage and challenge hub */
+footer [data-act="events"] {
+  margin-left: auto;
+  background: #17202eeb;
+  border-color: #ffad797d;
+}
+footer [data-act="events"]:hover {
+  background: #303b49;
+}
+footer [data-act="drive"] {
+  margin-left: 0;
+}
+@media (orientation: landscape), (min-width: 741px) {
+  footer {
+    display: grid;
+    grid-template-columns: 1fr 1.1fr 1fr 1.07fr;
+  }
+  footer button,
+  footer [data-act="drive"] {
+    min-width: 0;
+    padding-inline: clamp(7px, 1.5vw, 24px);
+    gap: clamp(4px, 1vw, 15px);
+  }
+  footer [data-act="events"] {
+    margin-left: 0;
+  }
+  footer span {
+    font-size: clamp(11px, 1.38vw, 20px);
+  }
+  footer [data-act="drive"] {
+    font-size: clamp(17px, 2.5vw, 40px);
+    justify-content: center;
+  }
+}
+@media (max-width: 1020px) {
+  footer button > svg:last-child {
+    display: none;
+  }
+  footer button > svg:first-child {
+    width: 20px;
+  }
+}
+@media (max-width: 720px) and (orientation: landscape) {
+  footer button > svg:first-child {
+    display: none;
+  }
+  footer button {
+    justify-content: center;
+  }
+  footer span {
+    font-size: clamp(9px, 1.74vw, 13px);
+  }
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  footer [data-act="drive"] {
+    grid-column: auto;
+    font-size: clamp(17px, 5.4vw, 26px);
+    padding-inline: 13px;
+  }
+  footer [data-act="drive"] svg:last-child {
+    width: 21px;
+  }
+  footer [data-act="events"] {
+    margin-left: 0;
+  }
+}
+.events {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.eventTile {
+  --tone: #ff9a5b;
+  border-radius: 14px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 122px;
+  padding: 15px;
+  text-align: left;
+  align-items: flex-start;
+  justify-content: flex-end;
+  flex-direction: column;
+  gap: 9px;
+  background: linear-gradient(
+    125deg,
+    color-mix(in srgb, var(--tone) 13%, #111c29),
+    #111c29
+  );
+}
+.eventTile:hover {
+  border-color: var(--tone);
+  background: #223143;
+}
+.eventTile.rally {
+  grid-column: span 2;
+  min-height: 160px;
+  --tone: #ffc166;
+}
+#rallyArt,
+.rally:after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+  object-position: center 60%;
+}
+.rally:after {
+  content: "";
+  background:
+    linear-gradient(90deg, #100f19ee, #100f1914 86%),
+    linear-gradient(transparent 58%, #06091770);
+  z-index: -1;
+}
+.eventTile.drift {
+  --tone: #ff906b;
+}
+.eventTile.tea {
+  --tone: #76e6ae;
+}
+.eventTile.weave {
+  --tone: #60dedd;
+}
+.eventTile.daily {
+  --tone: #c4aeff;
+}
+.eventIcon {
+  color: var(--tone);
+  display: flex;
+}
+.eventIcon svg {
+  width: 27px;
+  height: 27px;
+}
+.eventTile > svg {
+  position: absolute;
+  right: 12px;
+  top: 16px;
+  width: 16px;
+  opacity: 0.76;
+}
+.eventCopy strong,
+.raceResult strong {
+  display: block;
+  font: italic 800 clamp(21px, 5vw, 29px)/1 "Barlow Condensed";
+  text-transform: uppercase;
+}
+.rally strong {
+  font-size: 39px;
+}
+.eventCopy small {
+  display: block;
+  color: #d6dee6;
+  font-size: 12px;
+  margin-top: 5px;
+  line-height: 1.25;
+}
+.raceIntro,
+.raceResult small,
+.targets small {
+  display: block;
+  text-transform: uppercase;
+  letter-spacing: 1.1px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffa476;
+}
+.raceGoal {
+  display: block;
+  font-size: 19px;
+  line-height: 1.27;
+  margin-top: 9px;
+}
+.stageLine,
+.targets,
+.raceResult {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.stageLine {
+  font-size: 12px;
+  color: #e1edf8;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.stageLine svg {
+  width: 14px;
+  color: var(--orange);
+}
+.targets {
+  margin-top: 18px;
+}
+.tier {
+  flex: 1;
+  border-radius: 9px;
+  text-align: center;
+  padding: 10px 2px;
+  background: #ffffff08;
+  font-size: 14px;
+  font-weight: bold;
+  border: 1px solid #ffffff14;
+  font-variant-numeric: tabular-nums;
+}
+.tier small {
+  color: var(--medal);
+  margin-bottom: 4px;
+}
+.tier1 {
+  --medal: #f4aa7d;
+}
+.tier2 {
+  --medal: #c5dced;
+}
+.tier3 {
+  --medal: #ffcf60;
+}
+.tier.earned {
+  border-color: var(--medal);
+}
+.raceTips {
+  color: #b0c0cf;
+  font-size: 12px;
+  line-height: 1.53;
+  padding-bottom: 10px;
+}
+#panel p.eventPB {
+  color: #e8f4ff;
+  text-align: center;
+  font-weight: 700;
+}
+.raceResult {
+  gap: 15px;
+}
+.raceResult strong {
+  font-size: 48px;
+  margin-top: 4px;
+}
+.raceResult small,
+.raceResult svg,
+.eventCopy .tier1,
+.eventCopy .tier2,
+.eventCopy .tier3 {
+  color: var(--medal, #ffa476);
+}
+.raceResult svg {
+  width: 48px;
+  height: 48px;
+}
+@media (max-width: 400px) {
+  .eventTile {
+    padding: 12px;
+  }
+  .eventCopy small {
+    font-size: 11px;
+  }
+  .tier {
+    font-size: 12px;
+  }
+  .targets small {
+    font-size: 10px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  dialog:has(.events) {
+    max-width: min(93vw, 740px);
+  }
+  .events {
+    grid-template-columns: 1.16fr 1fr 1fr;
+  }
+  .eventTile {
+    padding: 10px;
+    min-height: 92px;
+    gap: 6px;
+  }
+  .eventTile.rally {
+    grid-row: span 2;
+    grid-column: auto;
+  }
+  .eventTile strong {
+    font-size: 22px;
+  }
+  .rally strong {
+    font-size: 30px;
+  }
+  .eventCopy small {
+    font-size: 10px;
+  }
+  .eventIcon svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+/* During an event the objective takes the map's place, away from the racing line. */
+.competing #status,
+.competing #navigation,
+.competing #hint {
+  display: none;
+}
+#eventHud {
+  position: absolute;
+  left: 3%;
+  top: 4%;
+  width: 238px;
+  box-sizing: border-box;
+  padding: 12px 15px 14px;
+  border-radius: 13px;
+  background: #071320ee;
+  border: 1px solid #ffffff38;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+#eventHud div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#eventHud small {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #ffab7c;
+}
+#eventHud b {
+  font-size: 14px;
+}
+#eventHud strong {
+  display: block;
+  font: italic 800 26px/1.25 "Barlow Condensed";
+  margin: 2px 0;
+}
+#eventHud span {
+  color: #bcd2e4;
+  font-size: 12px;
+}
+#eventHud span.good {
+  color: #6afadc;
+}
+#eventHud span.miss {
+  color: #ff987c;
+}
+#eventHud i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  width: 100%;
+  background: #ff743c;
+  transform-origin: left;
+}
+@media (max-width: 850px), (max-height: 570px) {
+  #eventHud {
+    width: 192px;
+    padding: 8px 10px 11px;
+  }
+  #eventHud strong {
+    font-size: 21px;
+  }
+  #eventHud small {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+  #eventHud span,
+  #eventHud b {
+    font-size: 11px;
+  }
+}
+@media (orientation: portrait) and (max-width: 740px) {
+  #eventHud {
+    top: calc(4% + 53px);
+    max-width: 58vw;
+  }
+  .competing #notice {
+    top: 29%;
+  }
+}
+@media (orientation: landscape) and (max-width: 600px) {
+  #eventHud {
+    max-width: 35vw;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 630px) {
+  dialog:has(.raceIntro) {
+    max-width: min(94vw, 780px);
+    max-height: 94dvh;
+  }
+  #panel:has(.raceIntro) {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    column-gap: 25px;
+    align-items: center;
+    padding: 16px 20px;
+  }
+  #panel:has(.raceIntro) header {
+    grid-column: 1/-1;
+    font-size: 28px;
+    margin-bottom: 14px;
+  }
+  .raceInfo {
+    grid-column: 1;
+    grid-row: 2/6;
+  }
+  #panel:has(.raceIntro) .targets {
+    margin: 0;
+  }
+  #panel:has(.raceIntro) .primary {
+    font-size: 21px;
+  }
+  #panel:has(.raceIntro) button {
+    margin-block: 4px;
+  }
+  #panel:has(.raceIntro) .raceTips {
+    font-size: 11px;
+    margin-top: 8px;
+  }
+  #panel:has(.raceIntro) p {
+    margin: 8px 0;
+    font-size: 12px;
+  }
+  .raceGoal {
+    font-size: 16px;
+  }
+}
+.medalBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -6px 0 14px;
+  font-size: 12px;
+  color: #ffcb76;
+}
+.medalBar svg {
+  width: 18px;
+  height: 18px;
+}
+.medalBar span {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.medalBar > span {
+  gap: 5px;
+  margin-left: 6px;
+}
+.medalBar i {
+  flex: 1;
+  height: 5px;
+  background: var(--medal, #ffffff21);
+  border-radius: 1px;
+}
+@media (orientation: landscape) and (max-height: 440px) {
+  #panel:has(.medalBar) {
+    padding: 12px 20px;
+  }
+  #panel:has(.medalBar) header {
+    font-size: 26px;
+    margin-bottom: 11px;
+  }
+  .medalBar {
+    margin-bottom: 8px;
+    font-size: 11px;
+  }
+}

@@ -390,5 +390,18 @@ export function sound() {
     }
     lastHit = p.hit;
   }
-  return { start, play };
+  function cue(bad: boolean, finish: boolean, options) {
+    if (!c || !output || options.mute || !options.volume) return;
+    const vol = options.volume * 0.00086;
+    burst(
+      c.destination,
+      bad ? 280 : 560,
+      bad ? 90 : finish ? 1390 : 930,
+      vol,
+      finish ? 0.38 : 0.17,
+      0,
+      true,
+    );
+  }
+  return { start, play, cue };
 }

@@ -26,7 +26,8 @@ Grand Tour streams 80 m road sections in both directions. The first landscape ch
 
 | Action | Keyboard or mouse |
 | --- | --- |
-| Start / choose car | Enter / left and right arrows |
+| Free drive / choose car | Enter / left and right arrows |
+| Open Challenges in the garage | C |
 | Throttle / brake and reverse | W / S or up / down |
 | Steering | A / D or left / right |
 | Start a drift from 30 km/h | Steer and tap S or down arrow |
@@ -53,6 +54,20 @@ Grand Tour streams 80 m road sections in both directions. The first landscape ch
 **Audio** — Each vehicle has a synthesized motor. The mix follows load, transmission shifts, turbo spool on the Tejas R and Arka X, and exhaust pops on the Vayu GT and Agni RS. Up to three neighbouring vehicles pan and shift in pitch as they pass. The road sound changes between regions. Try Western Ghats to hear the tunnel reflections. Use **Passing traffic**, **Ambience**, **Tires** and **Impacts and scrapes** to balance the mix.
 
 **Bodywork** — Use Settings → Bodywork to pick a custom colour per car and select a gloss, satin, metallic or matte finish. A garage swatch restores the selected car's stock colour. Finish applies across the garage.
+
+## Challenges
+
+Choose **Challenges** in the garage, route menu or pause menu. All events and cars are available immediately. Keep your driving aids, weather and traffic settings or use Solo drive for a clear run. The clock starts when you move and pauses in menus, photo mode and replay. Press R to recover. Pause to restart or keep driving without a score.
+
+| Event | Objective |
+| --- | --- |
+| India Rally | Follow nine gold lanes through Ananta City, Konkan Coast and Snow Pass. Each missed lane costs three seconds. Check your stage times at the finish. |
+| Konkan Slalom | Place the centre of the car between the posts. Build a streak for up to 200 points per gate, with a speed bonus worth up to 300 more. |
+| Thar Drift | In 60 seconds, link forward slides within two seconds to reach a 4× multiplier. Straighten up to bank your points before a crash. |
+| Chai Express | Make three timed deliveries in the Western Ghats. Stop in each green box for half a second. Reverse if you overshoot. |
+| Daily Dash | Race through eight gates on a course that changes at midnight in India. A miss adds five seconds. Retrying keeps the original course. |
+
+Impacts and recoveries cost three seconds in timed events. They end a slalom streak or wipe unbanked drift points. Each result shows medal targets and a quick retry. The four permanent events have 12 tour medals to collect. A gold run earns all three medals for that event. Daily Dash is scored separately. Personal bests are local to the browser, shared across cars and settings for a given event and road seed. Daily records are separate for each date. Clearing browser data removes these records.
 
 **Road trip** — Choose Route → Plan a road trip. Combine up to eight legs of 1, 2, 5, 10 or 20 km each. Your itinerary stays in this browser. Start from rest. The timer begins when the car rolls forward. Each registered impact or recovery adds three seconds. Your car, camera, damage and speed up to 94 km/h carry over to the next stage. Stages load separately. A different route or the garage ends the trip. Finish to see stage splits and a local personal best for the itinerary, car, seed and handling mode. This is a casual challenge. Conditions and assists can vary between runs.
 
