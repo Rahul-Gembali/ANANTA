@@ -16,9 +16,12 @@ Search the exact symbol or marker in the indicated module. Start with the smalle
 | Multi-car contacts and adaptive time steps | src/contacts.ts | contacts, subdivisions |
 | Road-edge contact and street clearance | src/edges.ts, src/districts.ts | confine, clearance |
 | Car panels, wheels, glass, lamps | src/car.ts | vehicle, @vehicle/body, @vehicle/greenhouse |
+| Sports wheel openings and turn signals | src/arches.ts, src/fleetModels.ts | wells, lens, sportsCar |
+| Steering wheel, live mirror and digital gauges | src/cabin.ts, src/instruments.ts | cockpit, seat, instruments |
+| Coastal crossing placement and cables | src/sealink.ts | crossing, seaLink |
 | City architecture, palm trees, highway, materials | src/world.ts | cityCell, palm, asphaltMat, create |
 | Ring, feeders, ramps and recovery | src/districts.ts, src/perimeter.ts | cityRoad, cityExitAt, cityRecovery, feeder, perimeter |
-| Heritage boulevard | src/monuments.ts, src/heritage.ts | charminar, fort, indiaGate, gate |
+| Heritage boulevard | src/monuments.ts, src/heritage.ts | haveli, charminar, fort, indiaGate, gate |
 | Alpine terrain and precipitation | src/alpine.ts, src/drive.ts, src/showers.ts, src/botany.ts | alpine, peaks, snowStrength, showers, pine |
 | Curved streets, waypoint selection and monuments | src/districts.ts, src/landmarks.ts | avenuePath, onAvenue, waypoint, plaza, temple, stop |
 | Plant and rock clearance | src/planting.ts | plantRadius, setback, cityPlant |

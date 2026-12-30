@@ -1,3 +1,4 @@
+import { seat } from "./cabin";
 import {
   avenues,
   avenuePath,
@@ -60,9 +61,12 @@ export function instruments() {
       el.height = h;
     }
     const c = ctx;
-    c.clearRect(0, 0, w, h);
+
     const inside = [1, 5].includes(view) && !garage;
     const rain = ["Rain", "Storm"].includes(weather);
+    // A clear exterior view needs no composited windshield or damage layer.
+    const hide = !inside && !rain && (garage || p.impact <= 0.01);
+    if (el.hidden !== hide) el.hidden = hide;
     if (!garage && o.display) {
       const label =
         road.city && Math.abs(Math.hypot(p.x, p.s) - ringRadius) < 11
@@ -158,53 +162,79 @@ export function instruments() {
       map.stroke();
       map.fill();
     }
+    if (hide) return;
+    c.clearRect(0, 0, w, h);
     if (inside) {
-      c.fillStyle = "#111620";
-      c.beginPath();
-      c.moveTo(0, h * 0.73);
-      c.quadraticCurveTo(w * 0.5, h * 0.66, w, h * 0.73);
-      c.lineTo(w, h);
-      c.lineTo(0, h);
-      c.fill();
-      let x = w * (view === 1 ? 0.54 : 0.86);
-      c.fillStyle = "#070c12";
-      c.beginPath();
-      c.ellipse(x, h * 0.842, w * 0.169, h * 0.117, 0, 0, 7);
-      c.fill();
-      c.fillStyle = "#fefefe";
-      c.textAlign = "center";
-      c.font = "italic 800 " + Math.round(h * 0.056) + 'px "Barlow Condensed"';
-      c.fillText(
-        Math.round(Math.hypot(p.v, p.side) * 3.6) + " KM/H",
-        x,
-        h * 0.837,
-      );
-      c.fillStyle = "#ff6531";
-      c.fillRect(x - 0.078 * w, h * 0.857, (w * 0.156 * p.rpm) / 7800, 4);
+      const { x, y, r } = seat(w / h, view);
       c.save();
-      c.translate(x, h * 1.017);
-      c.rotate(p.steer * 2.25);
-      c.lineWidth = w * 0.026;
-      c.strokeStyle = "#242934";
+      c.translate(x * w, y * h);
+      c.scale((r * h) / 106, (r * h) / 106);
+      c.textAlign = "center";
+      const speed = Math.round(Math.hypot(p.v, p.side) * 3.6);
+      const gear = p.gear < 0 ? "R" : !speed ? "N" : p.gear;
+      c.fillStyle = "#111922";
       c.beginPath();
-      c.arc(0, 0, w * 0.175, 0, 7);
-      c.stroke();
-      c.fillStyle = "#343946";
-      c.fillRect(-0.17 * w, -0.013 * w, 0.34 * w, 0.035 * w);
-      c.fillStyle = "#ff692f";
-      c.fillRect(-6, -0.188 * w, 12, 0.026 * w);
-      c.restore();
-      c.fillStyle = "#10141b";
-      for (let s of [0, 1]) {
-        c.beginPath();
-        c.moveTo(w * s, 0);
-        c.lineTo(w * (s ? 0.855 : 0.145), 0);
-        c.lineTo(s * w, 0.82 * h);
-        c.fill();
+      c.roundRect(-81, 28, 162, 84, 12);
+      c.fill();
+      c.fillStyle = "#080e15";
+      c.beginPath();
+      c.roundRect(-78, 30, 156, 80, 10);
+      c.fill();
+      for (let k = 0; k < 23; k++) {
+        c.fillStyle =
+          (p.rpm / 7800) * 23 >= k + 1
+            ? k > 18
+              ? "#ff5428"
+              : "#74e3de"
+            : "#31414b";
+        c.fillRect(-55 + 4.84 * k, 36 + Math.abs(11 - k) * 0.39, 3.37, 5);
       }
+      c.fillStyle = "#f6fbff";
+      c.font = "italic 800 37px sans-serif";
+      c.fillText(String(speed), 0, 77);
+      c.font = "bold 12px sans-serif";
+      c.fillStyle = "#bfd4df";
+      c.fillText("KM/H", 0, 93);
+      c.fillStyle = "#ff813e";
+      c.font = "italic bold 24px sans-serif";
+      c.fillText(String(gear), -50, 74);
+      c.font = "bold 12px sans-serif";
+      c.fillStyle = lights ? "#55efff" : "#849eab";
+      if ((p.absActive && o.abs) || (p.tcActive && o.tractionControl)) {
+        c.fillStyle = "#ffc658";
+        c.fillText(p.absActive && o.abs ? "ABS" : "TC", 51, 72);
+      } else {
+        c.lineWidth = 1.8;
+        c.strokeStyle = c.fillStyle;
+        c.beginPath();
+        c.arc(50, 66, 7, -Math.PI / 2, Math.PI / 2);
+        c.closePath();
+        c.stroke();
+        for (let i = -1; i <= 1; i++) c.fillRect(40, 65 + 4 * i, 7, 1.7);
+      }
+      if (Math.sin(t * 7) > 0) {
+        c.fillStyle = "#78ffac";
+        c.font = "16px sans-serif";
+        if (signal === -1 || signal === 2) c.fillText("◀", -68, 54);
+        if (signal > 0) c.fillText("▶", 68, 54);
+      }
+      c.restore();
     }
     if (rain) {
       const sweep = Math.abs(Math.sin(t * 3.9));
+      c.save();
+      if (inside) {
+        c.beginPath();
+        c.rect(0, 0, w, h * 0.693);
+        if (o.mirror) {
+          const a = w / h,
+            size = Math.min(0.384 * h, 0.335 * w),
+            mx = (a < 1.28 ? 0.779 : 0.439) * w,
+            my = (a < 1.28 ? 0.147 : 0.191) * h;
+          c.rect(mx - size * 0.53, my - size * 0.155, size * 1.06, size * 0.31);
+        }
+        c.clip("evenodd");
+      }
       if (inside) {
         // Beads collect on the glass between passes of the wipers.
         const wave = Math.asin(sweep);
@@ -250,6 +280,7 @@ export function instruments() {
           c.stroke();
         }
       }
+      c.restore();
       if (weather === "Storm" && t % 12 < 0.113) {
         c.fillStyle = "#d0e8ff60";
         c.fillRect(0, 0, w, h);

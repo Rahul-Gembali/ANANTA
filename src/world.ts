@@ -1,8 +1,9 @@
+import { crossing, seaLink } from "./sealink";
 import { tunnel } from "./acoustics.ts";
 import { signalAt } from "./pilot.ts";
 import { alpine } from "./alpine";
 import { perimeter } from "./perimeter";
-import { indiaGate, charminar, fort } from "./monuments";
+import { haveli, indiaGate, charminar, fort } from "./monuments";
 import { indexCorners, compact, cornerCounts } from "./packing";
 import { avenues, waypoint } from "./districts.ts";
 import { plaza, stop } from "./landmarks";
@@ -263,6 +264,7 @@ function cityCell(group, b: Batch, lit: Batch, i, j, seed) {
   const kind = avenues.get(i + "," + j);
   if (i === -1 && j === 0) {
     b.stone.box(56, 0.063, -56, 92, 0.13, 92, 0xc8b3a1);
+    haveli(b, lit);
     charminar(group, b, lit, 90, -46);
     fort(group, b, lit, 83, -80);
     for (let k = 0; k < 4; k++) {
@@ -619,6 +621,7 @@ export function world(scene: T.Scene) {
         snow = B === 5,
         sand = B === 4;
       group.position.set(0, 0, -s0);
+      const bridge = !garage && crossing(road, j);
       const landmark = garage ? -1 : waypoint(j, road.seed);
       const shoulder = coast ? 1 : r() > 0.5 ? 1 : -1;
       const coords = [],
@@ -739,9 +742,14 @@ export function world(scene: T.Scene) {
                     elevation(biome(ss + 120, road.id, road.seed)),
                     ease,
                   );
+            const estuary = bridge
+              ? clamp(Math.min(ss - s0, s0 + 80 - ss) / 14) *
+                clamp((offset - 10) / 6) *
+                clamp((136 - offset) / 52)
+              : 0;
             return [
               X(ss) + offset * sign,
-              mix(Y(ss) + h, Y(s0 + 40), pad) - 0.095,
+              mix(mix(Y(ss) + h, Y(s0 + 40), pad), -18, estuary) - 0.095,
               s0 - ss,
             ];
           };
@@ -805,6 +813,7 @@ export function world(scene: T.Scene) {
               );
             }
           }
+          if (bridge) continue;
           if (landmark >= 0 && sign === shoulder && Math.abs(d - 40) < 20)
             continue;
           if (d % 8 === 0 && !land && !sand && !(B === 1 && sign > 0)) {
@@ -904,8 +913,9 @@ export function world(scene: T.Scene) {
             );
         }
       }
+      if (bridge) seaLink(b, lit, rail, X, Y, s0, rodGeo);
       // Sagging roadside power lines on the plains.
-      if (!garage && (coast || sand))
+      if (!garage && !bridge && (coast || sand))
         for (let d = 0; d < 80; d += 40) {
           const start = s0 + d,
             px = X(start) + 15,
@@ -914,6 +924,7 @@ export function world(scene: T.Scene) {
           b.box(px, py + 9.4, -d, 3.4, 0.17, 0.16, 0x565150);
           for (const l of [-1.45, 0, 1.45]) {
             b.box(px + l, py + 9.58, -d, 0.13, 0.38, 0.14, 0x333236);
+            if (d === 40 && crossing(road, j + 1)) continue;
             const cable = (a, h): P => [
               mix(px, X(start + 40) + 15, a / 40) + l,
               mix(py, Y(start + 40), a / 40) +

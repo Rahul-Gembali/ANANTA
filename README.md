@@ -87,9 +87,13 @@ The world and vehicle specifications are fictional. This arcade simulation updat
 
 Impacts dent the struck panel, including nearby lamps and trim. Only hard front impacts crack the windshield. A short delay between dents keeps a sustained contact from applying damage every tick. Collision forces remain active during this delay. Repair restores the original body shape.
 
-The Vayu GT, Tejas R and Arka X have separately animated wheels. The Agni RS and Vajra E show suspension movement but their wheels are part of the body mesh and do not rotate independently. Traffic also uses baked wheels. Traffic follows principal avenues and timed crossings. All 15 curved connections are open to the driver. Roadside establishments are scenery.
+All five player cars have independently animated wheels. Each tyre follows its own suspension travel and spin, and the front wheels turn through different angles in a corner. Traffic uses fixed wheels to keep rendering costs down. Traffic follows principal avenues and timed crossings. All 15 curved connections are open to the driver. Roadside establishments are scenery.
 
-The cockpit uses a dashboard overlay. High and Ultra capture the surrounding streets in a 128-pixel cube map for the player car. The lighter driving modes use a prefiltered sky. Coastal water adds a reduced-resolution mirrored camera. Weather and sky simulation are approximate. The road streams in chunks on the main thread and a fast drive may reveal distant geometry loading. The game runs entirely in the browser without an account or multiplayer server. Direct two-player cruising is experimental. Motorcycles are traffic vehicles. Full mechanical damage, fully modeled interiors and ray tracing are outside this build.
+The cockpit and passenger views use a 3D steering wheel, dashboard and live rear-view mirror. The instrument graphics render at screen resolution. Turn off **Settings → Camera → Live rear-view mirror** to skip the extra camera pass. The mirror uses a 384 × 96 image and refreshes up to 20 times per second, or 10 on Low.
+
+Look left at the first junction for a sandstone haveli with projecting balconies. On Konkan Coast with the default seed, drive 400 metres to the first cable-stayed bridge. Further crossings move with the world seed.
+
+High and Ultra capture the surrounding streets in a 128-pixel cube map for the player car. The lighter driving modes use a prefiltered sky. Coastal water adds a reduced-resolution mirrored camera. Weather and sky simulation are approximate. The road streams in chunks on the main thread and a fast drive may reveal distant geometry loading. The game runs entirely in the browser without an account or multiplayer server. Direct two-player cruising is experimental. Motorcycles are traffic vehicles. Full mechanical damage, fully modeled interiors and ray tracing are outside this build.
 
 ## Rendering
 

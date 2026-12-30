@@ -1,3 +1,4 @@
+import { cockpit } from "./cabin";
 import { together } from "./together";
 import { studio } from "./studio";
 import { Trip, validTrip, clock } from "./trip.ts";
@@ -136,6 +137,7 @@ async function run() {
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(46, 1, 0.044, 1200);
   cam.layers.enable(1);
+  const cabin = cockpit(scene, renderer);
   const partner = together(scene);
   const probe = paintProbe(renderer, scene);
   const land = world(scene),
@@ -761,6 +763,7 @@ async function run() {
           o.rays,
           o.blur,
           o.solo,
+          o.mirror,
           o.clouds,
           o.quality,
         ].join(",")
@@ -1061,8 +1064,9 @@ async function run() {
     }
     cam.updateProjectionMatrix();
     atm.follow(cam, pos);
+    $("#hint").hidden = inside;
     for (let k of ["#navigation", "#status", "#speed"])
-      $(k).hidden = !o.display;
+      $(k).hidden = !o.display || (inside && k === "#speed");
     if (!shot)
       drawHud(
         p,
@@ -1115,10 +1119,12 @@ async function run() {
       o.rays,
       o.blur,
       o.solo,
+      o.mirror,
       o.clouds,
       o.quality,
     ].join(",");
     if (first || active || shot || lastFrame !== sig) {
+      cabin.root.visible = false;
       renderer.updateFrame(dt);
       const refreshSun = shadows(mode, land.revision, ox, os);
       smoke.update(p, road, active ? dt : 0, ox, os, mode, input, atm, low);
@@ -1127,6 +1133,7 @@ async function run() {
       // Keep all potential shadow casters and reflection contributors.
       const single =
         low &&
+        !(inside && o.mirror) &&
         !mode.shadows &&
         (!mode.planar || !land.water.visible) &&
         (!mode.roadMirror || (!["Storm", "Rain"].includes(w) && !o.wetness));
@@ -1142,6 +1149,8 @@ async function run() {
       drawOcean(cam, pos, road, p.s, ox, os, t, mode, low, !play);
       drops(cam, p, mode, t, active ? dt : 0, ox, os, low, inside, lights);
       refreshSun?.();
+      if (inside)
+        cabin.draw(cam, player, atm, mode, which, low, pos, t, p.steer);
       compose(p, player, atm, mode, t, dt, play, low, ox, os, which, lights);
       if (active) land.prefetch(road, p.s, p.v * Math.cos(p.yaw), low);
       if (shot) film.export(canvas);

@@ -1,4 +1,4 @@
-import { T, V } from "./mesh.ts";
+import { T, V, place } from "./mesh.ts";
 // Index original vertex attributes BEFORE quantizing. Include every attribute in the key,
 // so two coincident positions across a hard edge or UV seam stay distinct.
 export const cornerCounts = { before: 0, after: 0 };
@@ -81,4 +81,30 @@ export function compact(m: T.Mesh, road = false) {
   }
   g.computeBoundingBox();
   g.computeBoundingSphere();
+}
+
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+// @vehicle/batch — collapse fixed details sharing a material into one draw call
+export function batch(root: T.Group) {
+  let groups = new Map<T.Material, T.Mesh[]>();
+  for (let m of root.children as T.Mesh[])
+    if (m.isMesh && !m.userData.dynamic && !Array.isArray(m.material)) {
+      let arr = groups.get(m.material) || [];
+      arr.push(m);
+      groups.set(m.material, arr);
+    }
+  for (let [mat, items] of groups)
+    if (items.length > 1) {
+      let meshes = items.map((m) => {
+        m.updateMatrix();
+        let g = m.geometry.index
+          ? m.geometry.toNonIndexed()
+          : m.geometry.clone();
+        g.deleteAttribute("uv");
+        return g.applyMatrix4(m.matrix);
+      });
+      root.remove(...items);
+      place(root, indexCorners(mergeGeometries(meshes)), mat);
+      meshes.forEach((g) => g.dispose());
+    }
 }

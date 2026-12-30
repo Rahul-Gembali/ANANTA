@@ -1,4 +1,4 @@
-import { indexCorners } from "./packing";
+import { batch } from "./packing";
 import { sportsCar } from "./fleetModels";
 import { finishPaint } from "./surfaceFX";
 import { concept } from "./assets";
@@ -19,33 +19,9 @@ import {
 import { panels } from "./damage.ts";
 import { playerHulls } from "./contact.ts";
 import { cars } from "./drive.ts";
-import { positionLocal, uniform, vec3 } from "three/tsl";
+import { chassis } from "./chassis.ts";
+import { aperture } from "./arches.ts";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-// @vehicle/batch — collapse fixed details sharing a material into one draw call
-function batch(root: T.Group) {
-  let groups = new Map<T.Material, T.Mesh[]>();
-  for (let m of root.children as T.Mesh[])
-    if (m.isMesh && !m.userData.dynamic && !Array.isArray(m.material)) {
-      let arr = groups.get(m.material) || [];
-      arr.push(m);
-      groups.set(m.material, arr);
-    }
-  for (let [mat, items] of groups)
-    if (items.length > 1) {
-      let meshes = items.map((m) => {
-        m.updateMatrix();
-        let g = m.geometry.index
-          ? m.geometry.toNonIndexed()
-          : m.geometry.clone();
-        g.deleteAttribute("uv");
-        return g.applyMatrix4(m.matrix);
-      });
-      root.remove(...items);
-      place(root, indexCorners(mergeGeometries(meshes)), mat);
-      meshes.forEach((g) => g.dispose());
-    }
-}
 function round(p, m, x, y, z, w, h, d, r = 0.04) {
   return place(p, new RoundedBoxGeometry(w, h, d, 2, r), m, x, y, z);
 }
@@ -79,6 +55,7 @@ export function vehicle(id, paintIndex) {
     tail = basic(0xff2820),
     signal = [basic(0x521e09), basic(0x521e09)],
     rear = basic(0xcccccc);
+  const layout = chassis[id];
   const wheels = [],
     front = -2.32,
     back = 2.27,
@@ -87,7 +64,15 @@ export function vehicle(id, paintIndex) {
   function attachWheel(side, z) {
     const pivot = new T.Group(),
       wheel = new T.Group();
-    pivot.position.set(side * 0.943, wy, z);
+    pivot.position.set(side * layout.track, layout.radius, z);
+    pivot.name =
+      "axle-" + (z < 0 ? "front" : "rear") + (side < 0 ? "-left" : "-right");
+    wheel.name = "rolling";
+    pivot.scale.set(
+      id === 3 ? 0.82 : id === 4 ? 0.97 : id === 0 ? 0.98 : 1,
+      layout.radius / 0.368,
+      layout.radius / 0.368,
+    );
     root.add(pivot);
     pivot.add(wheel);
     wheels.push({ pivot, wheel, index: (z < 0 ? 0 : 2) + (side > 0 ? 1 : 0) });
@@ -98,10 +83,32 @@ export function vehicle(id, paintIndex) {
     disk(rubber, 0, 0.368, 0.235);
     disk(dark, 0.118, 0.287, 0.018);
     disk(rim, 0.13, 0.276, 0.01);
+    const sideRim = place(
+      wheel,
+      new T.TorusGeometry(0.284, 0.009, 6, 42),
+      rim,
+      side * 0.131,
+    );
+    sideRim.rotation.y = Math.PI / 2;
     disk(rubber, 0.137, 0.259, 0.012);
-    disk(rim, 0.146, 0.193, 0.009);
-    for (let j = 0; j < 10; j++) {
-      let q = (j * Math.PI) / 5;
+    disk(rim, 0.14, 0.213, 0.009);
+    disk(dark, 0.147, 0.126, 0.005);
+    for (let j = 0; j < 22; j++) {
+      const q = (j * 2 * Math.PI) / 22;
+      box(
+        wheel,
+        rubber,
+        0.147 * side,
+        Math.sin(q) * 0.184,
+        Math.cos(q) * 0.184,
+        0.004,
+        0.012,
+        0.013,
+      );
+    }
+    const spokes = [10, 7, 6, 5, 9][id];
+    for (let j = 0; j < spokes; j++) {
+      let q = (j * 2 * Math.PI) / spokes;
       let spoke = box(
         wheel,
         dark,
@@ -124,35 +131,60 @@ export function vehicle(id, paintIndex) {
         0.215,
       );
       edge.rotation.x = -q + 0.23;
+      if (id === 3 || id === 1) {
+        const twin = box(
+          wheel,
+          rim,
+          side * 0.174,
+          Math.sin(q + 0.28) * 0.16,
+          Math.cos(q + 0.28) * 0.16,
+          0.012,
+          0.024,
+          0.212,
+        );
+        twin.rotation.x = -q - 0.46;
+      }
     }
     disk(dark, 0.165, 0.078, 0.04);
     disk(rim, 0.189, 0.034, 0.009);
-    box(pivot, red, side * 0.148, 0.011, 0.176, 0.024, 0.2, 0.079);
+    box(pivot, red, side * 0.151, 0.011, 0.176, 0.012, 0.195, 0.079);
     batch(wheel);
-    if (id === 0) {
-      pivot.position.x = side * 0.908;
-      pivot.scale.set(0.98, 1.055, 1.055);
-      pivot.position.y = 0.388;
-    }
   }
-  const chassisPose = uniform(V());
   let nose: number;
   if (id >= 3) {
     nose = 0.55;
-    sportsCar(id, body, paint, led, tail);
-    // The two scanned sports meshes include their tyres. Counter the body
-    // motion at the tread and blend back into the arch, without splitting
-    // triangles or changing the shared paint and damage geometry.
-    const vertex = positionLocal;
-    const tread = vertex.y
-      .smoothstep(0.11, 0.68)
-      .oneMinus()
-      .mul(vertex.x.abs().smoothstep(0.51, 0.68));
-    const offset = vertex.z
-      .mul(chassisPose.x)
-      .sub(vertex.x.mul(chassisPose.z))
-      .sub(chassisPose.y);
-    paint.positionNode = vertex.add(vec3(0, offset.mul(tread), 0));
+    sportsCar(id, body, paint, led, tail, signal);
+    const liner = metal(0x111419, 0.94, 0.02);
+    liner.side = T.DoubleSide;
+    for (const side of [-1, 1]) {
+      for (const z of [-layout.front, layout.rear]) {
+        attachWheel(side, z);
+        const r = aperture(id);
+        const arch = new T.CylinderGeometry(
+          r,
+          r,
+          0.43,
+          40,
+          1,
+          true,
+          -Math.PI / 2,
+          Math.PI,
+        );
+        // Local cylinder +Z points upward after rotation about X, then Y.
+        arch.rotateX(-Math.PI / 2);
+        arch.rotateY(Math.PI / 2);
+        place(body, arch, liner, side * 0.722, layout.radius, z);
+        const backing = place(
+          body,
+          new T.CircleGeometry(r, 40),
+          liner,
+          side * 0.526,
+          layout.radius,
+          z,
+        );
+        backing.rotation.y = (side * Math.PI) / 2;
+      }
+    }
   } else if (id === 0) {
     paint.roughness = 0.115;
     paint.metalness = 0.5;
@@ -586,7 +618,7 @@ export function vehicle(id, paintIndex) {
     body.rotation.z = p.roll * amplitude;
     body.rotation.x = p.tilt * amplitude;
     body.position.y = p.travel * amplitude;
-    chassisPose.value.set(body.rotation.x, body.position.y, body.rotation.z);
+
     cabin.visible = !interior;
     // Imported supercars have a continuous glass roof and body shell.
     // Use the interior dashboard without obstructing the driver's sightline.
@@ -595,7 +627,7 @@ export function vehicle(id, paintIndex) {
     for (let w of wheels) {
       const patch = p.corners[w.index];
       w.pivot.rotation.y = -patch.steer;
-      w.pivot.position.y = (id === 0 ? 0.388 : wy) + patch.offset;
+      w.pivot.position.y = layout.radius + patch.offset;
       w.pivot.rotation.z =
         (w.index % 2 ? 1 : -1) *
         Math.max(-0.04, Math.min(0.04, patch.compression * 0.41));
@@ -606,7 +638,11 @@ export function vehicle(id, paintIndex) {
     rear.color.set(p.v < -0.1 ? 0xffffff : 0x544b51);
     signal.forEach((m, i) =>
       m.color.set(
-        blink && (blink === 2 || blink === i * 2 - 1) ? 0xffa21f : 0x501909,
+        blink && (blink === 2 || blink === i * 2 - 1)
+          ? 0xffa21f
+          : id >= 3
+            ? tail.color
+            : 0x501909,
       ),
     );
     for (let b of beams) b.intensity = lights && !cheap ? 292 : 0;

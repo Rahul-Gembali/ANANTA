@@ -1,3 +1,4 @@
+import { wells } from "./arches.ts";
 import { transport } from "./transport";
 import { T, shade } from "./mesh";
 import { surface } from "./assets";
@@ -53,7 +54,7 @@ async function loadModels(url, sport) {
       if (sport) {
         const mesh = new T.Mesh(g);
         sportsBodies[4 - k] = {
-          g,
+          g: wells(g, 4 - k),
           lamps: [
             lens(mesh, 4 - k, true, true),
             lens(mesh, 4 - k, false, true),
@@ -180,6 +181,13 @@ function lens(body: T.Mesh, k: number, front: boolean, sport = false) {
   const geometry = new T.BufferGeometry();
   geometry.setAttribute("position", new T.Float32BufferAttribute(points, 3));
   geometry.setIndex(indices);
+  if (sport && !front) {
+    // Reserve the outboard third of each tail ribbon for the turn signal.
+    for (let i = 0; i < 2; i++) {
+      geometry.addGroup(i * 36, 24, 0);
+      geometry.addGroup(i * 36 + 24, 12, i + 1);
+    }
+  }
   geometry.userData.keep = true;
   return geometry;
 }
@@ -193,7 +201,7 @@ import {
   materialRoughness,
 } from "three/tsl";
 const sportsBodies = {};
-export function sportsCar(id, body, paint, led, tail) {
+export function sportsCar(id, body, paint, led, tail, signal) {
   const { g, lamps } = sportsBodies[id];
   const rgb = texture(surface("sport" + (4 - id))).rgb;
   const mask =
@@ -211,6 +219,10 @@ export function sportsCar(id, body, paint, led, tail) {
   const mesh = new T.Mesh(g, paint);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
-  body.add(mesh, new T.Mesh(lamps[0], led), new T.Mesh(lamps[1], tail));
+  body.add(
+    mesh,
+    new T.Mesh(lamps[0], led),
+    new T.Mesh(lamps[1], [tail, ...signal]),
+  );
   return mesh;
 }

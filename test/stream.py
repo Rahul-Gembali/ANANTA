@@ -43,12 +43,24 @@ with sync_playwright() as pw:
         return report
 
     assert check("start")["route"] == 3
+    # The two welded sports models use the same steer, spin and travel as the other three.
+    for i in [4,3]:
+        page.evaluate("press('prev');step()")
+        assert page.evaluate("""i=>{
+           const {scene,o}=inspectDrive()
+           return o.car===i && scene.getObjectsByProperty("name","rolling").length===4
+        }""",i)
     page.evaluate("press('drive')")
     assert check("drive")["traffic"] > 0
+    page.evaluate("press('camera');step()")
+    assert page.evaluate("""()=>{
+        const {scene}=inspectDrive()
+        return scene.getObjectByName('Driver cabin').visible && scene.getObjectByName('Rear mirror').visible && document.querySelector('#speed').hidden
+    }""")
     page.evaluate("""()=>{press('settings');document.querySelector('[data-set=solo]').click();press('close')}""")
     assert check("solo")["traffic"] == 0
     page.evaluate("press('route');press('setroute6')")
-    for distance in [1050,2160,3840,4800,70000,-148882,1234567]:
+    for distance in [440,1050,2160,3840,4800,70000,-148882,1234567]:
         page.evaluate("""d=>{
             const {road,p}=inspectDrive();
             p.s=d; p.x=road.x(d)-2; p.yaw=road.yaw(d); p.v=0;

@@ -363,6 +363,7 @@ export function interfaceFor(
         "<h4>Camera</h4>" +
         row("Field of view", "fov", null, 43, 90) +
         row("Chase distance", "camDist", null, 4, 11, 0.1) +
+        row("Live rear-view mirror", "mirror") +
         row("Camera shake", "shake") +
         row("Recenter view", "orbitReset") +
         "<h4>Graphics · " +

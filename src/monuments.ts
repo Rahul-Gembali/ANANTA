@@ -426,3 +426,108 @@ export function fort(group, b, lit, x, z) {
     57,
   ).rotation.y = Math.PI / 2;
 }
+
+// Pink sandstone haveli on the west plaza. Recessed, shaded openings,
+// turned columns and projecting jharokhas on both street-facing sides.
+export function haveli(b, lit) {
+  const x = 82,
+    z = -16.5,
+    rose = 0xc45842,
+    clay = 0x9e3927;
+  b.stone.box(x, 5.5, z, 10.1, 11, 8.1, rose);
+  for (const [y, h, c, lip] of [
+    [0.31, 0.45, ochre, 0.56],
+    [0.65, 0.26, cream, 0.49],
+    [10.98, 0.25, clay, 0.28],
+    [11.38, 0.41, rose, 0.22],
+    [11.66, 0.16, cream, 0.32],
+  ]) {
+    b.lime.box(x, y, z, 10.1 + lip * 2, h, 8.1 + lip * 2, c);
+  }
+  for (let level = 0; level < 3; level++) {
+    const y = 0.86 + 3.36 * level;
+    for (const front of [false, true]) {
+      const count = front ? 4 : 3,
+        offset = front ? 4.05 : 5.05;
+      const point = (u, h, d) =>
+        front ? [x + u, y + h, z + offset + d] : [x + offset + d, y + h, z + u];
+      const block = (target, u, h, d, w, H, D, c) => {
+        const [X, Y, Z] = point(u, h, d);
+        target.box(X, Y, Z, front ? w : D, H, front ? D : w, c);
+      };
+      for (let col = 0; col < count; col++) {
+        const u = (col - (count - 1) / 2) * 2.43;
+        block(b.glass, u, 1.44, 0.043, 1.96, 2.76, 0.12, 0x32444d);
+        block(b.lime, u, 0.054, 0.59, 2.4, 0.19, 1.43, cream);
+        for (const side of [-1, 1]) {
+          const q = u + side * 1.018,
+            [X, Y, Z] = point(q, 1.18, 1.02);
+          b.lime.geo(rodGeo, X, Y, Z, 0.134, 2.15, 0.134, cream);
+          block(b.stone, q, 0.28, 1.02, 0.39, 0.38, 0.39, clay);
+          block(b.lime, q, 2.16, 1.02, 0.46, 0.26, 0.43, cream);
+          block(
+            b.lime,
+            u + side * 0.504,
+            1.5,
+            0.131,
+            0.052,
+            2.67,
+            0.069,
+            ochre,
+          );
+        }
+        // Scalloped lintel in front of the glass, with a contrasting lower edge.
+        const v = (j, rise) => {
+          const k = j / 12;
+          return point(
+            u + 0.89 * Math.cos(Math.PI * k),
+            2.13 + Math.sin(k * Math.PI) * 0.79 - (j % 2 ? 0 : 0.079) + rise,
+            1.155,
+          );
+        };
+        for (let j = 0; j < 12; j++) {
+          b.lime.quad(
+            v(j, 0),
+            v(j + 1, 0),
+            v(j + 1, 0.114),
+            v(j, 0.114),
+            cream,
+          );
+          b.lime.quad(
+            v(j, 0.114),
+            v(j + 1, 0.114),
+            point(u + 0.89 * Math.cos((Math.PI * (j + 1)) / 12), 3.13, 1.155),
+            point(u + 0.89 * Math.cos((Math.PI * j) / 12), 3.13, 1.155),
+            rose,
+          );
+        }
+        block(lit, u, 2.16, 0.56, 0.142, 0.31, 0.142, 0xffb550);
+        if (level) {
+          for (let n = -3; n <= 3; n++)
+            block(b.lime, u + n * 0.24, 0.449, 1.08, 0.082, 0.61, 0.09, cream);
+          block(b.lime, u, 0.79, 1.08, 2.32, 0.108, 0.198, cream);
+        }
+      }
+      block(b.stone, 0, 3.1, 0.664, count * 2.43 + 0.58, 0.239, 1.46, clay);
+      block(b.lime, 0, 3.258, 0.736, count * 2.43 + 1, 0.125, 1.68, cream);
+    }
+  }
+  for (const sign of [-1, 1]) {
+    const X = x + sign * 3.58;
+    for (const i of [-1, 1])
+      for (const k of [-1, 1])
+        b.lime.geo(
+          rodGeo,
+          X + i * 0.855,
+          12.54,
+          z + k * 0.855 + 2.61,
+          0.111,
+          1.78,
+          0.111,
+          cream,
+        );
+    b.lime.box(X, 13.42, z + 2.61, 2.88, 0.26, 2.88, cream);
+    b.stone.geo(dome, X, 13.5, z + 2.61, 1.21, 1.32, 1.21, rose);
+    b.brass.geo(finial, X, 15, z + 2.61, 0.65, 0.86, 0.65, gold);
+  }
+}

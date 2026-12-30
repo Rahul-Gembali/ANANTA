@@ -130,6 +130,7 @@ export const defaults = {
   orbitReset: true,
   exposure: 100,
   camDist: 6.8,
+  mirror: true,
   trafficSpeed: 85,
   weatherIntensity: 80,
   mountainSnow: true,
