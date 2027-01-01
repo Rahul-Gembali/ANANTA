@@ -45,6 +45,15 @@ body {
 #hud {
   pointer-events: none;
 }
+/* Cover the world only while switching streamed environments. */
+#routeTransition {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0;
+  background: #131c24;
+}
 #garage {
   background:
     linear-gradient(90deg, #0b1019db, #0c111967 24%, transparent 53%),

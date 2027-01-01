@@ -1,4 +1,5 @@
 import { crossing, seaLink } from "./sealink";
+import { railOffset, railPostWidth } from "./rail.ts";
 import { tunnel } from "./acoustics.ts";
 import { signalAt } from "./pilot.ts";
 import { alpine } from "./alpine";
@@ -658,9 +659,9 @@ export function world(scene: T.Scene) {
             if (d % 8 === 0) stripe(sign * 4.45, 0.139, 0.014, 0xede9d9, 3.55);
             stripe(sign * 0.118, 0.074, 0.015, 0xffc559);
           }
-          const l = sign * 9.93;
+          const l = sign * railOffset;
           if (!garage || sign === -1) {
-            rail.box(x + l, y + 0.422, z, 0.118, 0.84, 0.133, 0x4c4a45);
+            rail.box(x + l, y + 0.422, z, railPostWidth, 0.84, 0.133, 0x4c4a45);
             // Sweep the metal rail along the exact road edge, including grades.
             for (let [a, h, c] of [
               [0.41, 0.47, 0x999d9c],

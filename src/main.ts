@@ -15,6 +15,8 @@ import { Trip, validTrip, clock } from "./trip.ts";
 import { batchView } from "./visibility";
 import { subdivisions } from "./contacts.ts";
 import { cityExitAt, cityRecovery } from "./districts.ts";
+import { manualSteering } from "./preferences.ts";
+import { beginRouteTransition, advanceRouteTransition, type RouteTransition } from "./routeTransition.ts";
 import { fragments } from "./fragments";
 import { skidMarks } from "./skids";
 import { showers } from "./showers";
@@ -65,7 +67,7 @@ function read(key) {
   }
 }
 const fresh = () => structuredClone(defaults);
-const o = { ...fresh(), ...read(saved) } as typeof defaults;
+const o = { ...fresh(), ...manualSteering(read(saved)) } as typeof defaults;
 if (!Array.isArray(o.paint) || !routes[o.route] || !cars[o.car])
   Object.assign(o, fresh());
 const lastHighway = o.route === 3 ? 0 : o.route;
@@ -293,12 +295,40 @@ async function run() {
     notify(views[view]);
   }
   let startDistance = 0;
+  let crossing: RouteTransition | null = null;
+  const transitionCover = $("#routeTransition");
+  function cancelCrossing() {
+    crossing = null;
+    transitionCover.hidden = true;
+    transitionCover.style.opacity = "0";
+  }
+  function advanceCrossing(now: number) {
+    if (!crossing) return false;
+    if (dialog.open || film.open) return true;
+    const step = advanceRouteTransition(crossing, now);
+    transitionCover.style.opacity = String(step.opacity);
+    if (step.swap) {
+      o.route = crossing.route;
+      const speed = crossing.speed;
+      setMode(true, true, false, null, true);
+      p.v = speed;
+      lastFrame = "";
+      notify("City exit · " + routes[o.route]);
+      persist();
+    }
+    if (step.done) cancelCrossing();
+    return step.freeze;
+  }
   function setMode(
     value,
     keep = false,
     stage = false,
     event: Challenge | null = null,
+    transfer = false,
   ) {
+    if (!transfer) cancelCrossing();
+    const preserveCamera = play && value && keep;
+    const cameraOffset = camYaw - p.yaw;
     run = event;
     drawGoals(null, p, road);
     if (!stage) Object.assign(trip, new Trip());
@@ -324,18 +354,33 @@ async function run() {
     debris.reset();
     tracks.reset();
     smoke.reset();
-    clear();
-    view = 0;
-    camYaw = p.yaw;
+    if (!transfer) clear();
     carAngle = !play && road.city ? 0.78 : 0;
-    lookReset();
-    lightOverride = null;
-    signal = 0;
-    wipers = true;
+    if (preserveCamera) {
+      camYaw = p.yaw + cameraOffset;
+      lastLook = t;
+    } else {
+      view = 0;
+      camYaw = p.yaw;
+      lookReset();
+      lightOverride = null;
+      signal = 0;
+      wipers = true;
+    }
+    if (transfer) {
+      p.rpm = old.rpm;
+      p.gear = old.gear;
+      p.wheel = old.wheel;
+      p.rearWheel = old.rearWheel;
+      p.load = old.load;
+    }
     acc = 0;
+    lastFrame = "";
     ui.draw(play);
-    $("#hint").style.opacity = "1";
-    setTimeout(() => ($("#hint").style.opacity = "0"), 4500);
+    if (!transfer) {
+      $("#hint").style.opacity = "1";
+      setTimeout(() => ($("#hint").style.opacity = "0"), 4500);
+    }
   }
   function show(page) {
     clear();
@@ -344,6 +389,7 @@ async function run() {
     ui.show(page, play, api, run, selected, results);
   }
   function recover() {
+    cancelCrossing();
     film.recorder.reset();
     if (trip.current && trip.started) trip.penalty += 3;
     fx.reset();
@@ -586,7 +632,7 @@ async function run() {
           : "Storage unavailable",
       );
     if (a === "default" || a === "restore") {
-      const next = a === "default" ? fresh() : read(saved + "preset");
+      const next = a === "default" ? fresh() : manualSteering(read(saved + "preset"));
       if (!next.paint) {
         notify("No saved preset");
         return;
@@ -782,6 +828,7 @@ async function run() {
   function frame(now: number) {
     measure(now, play && !dialog.open && !film.open, o.stats);
     const pad = pollPad(act, play, dialog.open);
+    const changingRoute = advanceCrossing(now);
     if (
       !first &&
       !film.open &&
@@ -835,7 +882,7 @@ async function run() {
     }
     const dt = clamp((now - lastTime) / 1000, 0, 0.115);
     lastTime = now;
-    const active = play && !dialog.open && !film.open;
+    const active = play && !dialog.open && !film.open && !changingRoute;
     const live = p,
       liveTime = t;
     const shot = film.open ? film.sample(dt) : null;
@@ -929,15 +976,9 @@ async function run() {
           break;
         }
         if (finish === "leg" || event === "stage") {
-          const v = Math.min(p.v, 26),
-            keys = [...held],
-            touch = [...touchKeys],
-            oldCamera = view;
+          const v = Math.min(p.v, 26);
           o.route = run ? run.stage.route : trip.current.route;
-          setMode(true, true, true, run);
-          view = oldCamera;
-          keys.forEach((k) => held.add(k));
-          touch.forEach(([id, key]) => touchKeys.set(id, key));
+          setMode(true, true, true, run, true);
           p.v = v;
           persist();
           if (!run)
@@ -945,21 +986,15 @@ async function run() {
           break;
         }
         if (
-          !run &&
+          !crossing && !run &&
           road.city &&
           o.cityExit &&
           cityExitAt(p.x, p.s, exitRoute) >= 0
         ) {
-          const speed = Math.abs(p.v);
-          o.route = cityExitAt(p.x, p.s, exitRoute);
-          const keys = [...held],
-            touch = [...touchKeys];
-          setMode(true, true);
-          keys.forEach((k) => held.add(k));
-          touch.forEach(([id, key]) => touchKeys.set(id, key));
-          p.v = Math.min(26, speed);
-          notify("City exit · " + routes[o.route]);
-          persist();
+          crossing = beginRouteTransition(cityExitAt(p.x, p.s, exitRoute), Math.abs(p.v), now);
+          transitionCover.hidden = false;
+          transitionCover.style.opacity = "0";
+          acc = 0;
           break;
         }
       }

@@ -56,7 +56,7 @@ test("two handling modes cover over 100 km each, crossing many floating origin s
     const road = new Road(6),
       p = initial(road);
     for (let i = 0; i < 300000; i++) {
-      drive(p, road, { ...defaults, physics }, go, 0.01);
+      drive(p, road, { ...defaults, physics, assist: 60, bendAssist: true }, go, 0.01);
       if (i % 1000 === 0) {
         assert.ok(road.inside(p.x, p.s));
         assert.ok(Math.abs(p.s - nearest(p.s, 500)) <= 250);

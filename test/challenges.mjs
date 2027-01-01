@@ -194,12 +194,12 @@ test("drift banks, links and breaks chains and ends at 60 seconds without scorin
   assert.equal(run.elapsed, 60);
   assert.ok(run.score > bank);
 });
-test("default assist can finish the rally, but holding the accelerator alone misses gold", () => {
+test("optional assist can finish the rally, but holding the accelerator alone misses gold", () => {
   const { run, plan } = fixture("rally");
   let road = new Road(3),
     p = initial(road);
   for (let i = 0; i < 10000 && !run.finished; i++) {
-    drive(p, road, defaults, { gas: 1, turn: 0, hand: false, brake: 0 }, 0.01);
+    drive(p, road, { ...defaults, assist: 60, bendAssist: true }, { gas: 1, turn: 0, hand: false, brake: 0 }, 0.01);
     if (run.tick(p, road, 0.01) === "stage") {
       road = new Road(run.stage.route);
       p = { ...initial(road), v: Math.min(26, p.v) };

@@ -365,9 +365,9 @@ export function interfaceFor(
         row("Anti-lock brakes · ABS", "abs") +
         row("Traction control", "tractionControl") +
         row("Steering response", "steerSpeed") +
-        row("Highway & ring assist", "assist") +
-        row("Slow for bends", "bendAssist") +
-        "<p>With steering assist on, release the steering controls to follow highway bends. Slow for bends also adjusts speed to available grip. Steer to take over.</p>" +
+        row("Automatic steering (optional)", "assist") +
+        row("Automatic bend braking", "bendAssist") +
+        "<p>Manual steering is the default. The car will not follow the road unless you explicitly enable automatic steering. Automatic bend braking only works with automatic steering. ABS and traction control do not steer the car.</p>" +
         row("Traffic density", "traffic", null, 0, 10) +
         row("Highway overtaking", "passing") +
         row("Traffic speed km/h", "trafficSpeed", null, 30, 120) +

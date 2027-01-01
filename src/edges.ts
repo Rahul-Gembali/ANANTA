@@ -1,19 +1,43 @@
 import { cityMargin, exitRadius } from "./districts.ts";
 import type { Road } from "./drive.ts";
 import type { Body, Hull } from "./contact.ts";
+import { railClearance, railSegment } from "./rail.ts";
 
 const bound = (n: number, l: number, h: number) => Math.min(h, Math.max(l, n));
 function clearance(road: Road, x: number, s: number) {
   if (road.city) return cityMargin(x, s);
   // Sweep against the actual straight four-metre rail segments.
-  const base = 4 * Math.floor(s / 4);
+  const base = railSegment * Math.floor(s / railSegment);
   const a = road.x(base),
-    d = road.x(base + 4) - a;
-  return 9.86 - Math.abs(x - a - (s - base) * d * 0.25);
+    d = road.x(base + railSegment) - a;
+  return railClearance - Math.abs(x - a - ((s - base) * d) / railSegment);
 }
 export type EdgeHit = { x: number; z: number; force: number; scrape: number };
 
-// Contact against the road boundary with a rounded eight-point footprint.
+// City curbs use the rounded footprint; highway rails use the complete OBB.
+// Intersect the car edges with every rail joint they cross: a curved segment
+// can enter the middle of an otherwise clear side, even with safe corners.
+function highwayFootprint(road: Road, a: Body, half: number, len: number, sn: number, cs: number) {
+  const corners = [[-half, -len], [half, -len], [half, len], [-half, len]];
+  let gap = Infinity, right = 0, front = 0;
+  const sample = (u: number, f: number) => {
+    const value = clearance(road, a.x + cs * u + sn * f, a.s - sn * u + cs * f);
+    if (value < gap) { gap = value; right = u; front = f; }
+  };
+  for (let i = 0; i < corners.length; i++) {
+    const [u, f] = corners[i], [v, g] = corners[(i + 1) % corners.length];
+    sample(u, f);
+    const s0 = a.s - sn * u + cs * f, s1 = a.s - sn * v + cs * g;
+    if (Math.abs(s1 - s0) < 1e-8) continue;
+    for (let joint = railSegment * (Math.floor(Math.min(s0, s1) / railSegment) + 1); joint < Math.max(s0, s1); joint += railSegment) {
+      const t = (joint - s0) / (s1 - s0);
+      sample(u + (v - u) * t, f + (g - f) * t);
+    }
+  }
+  return { gap, right, front };
+}
+
+// Contact against the road boundary.
 // The rim of a junction is the union of its streets. This avoids phantom
 // rail hits when merging, and allows the tail to swing wide in a drift.
 export function confine(
@@ -26,20 +50,21 @@ export function confine(
   let hardest: EdgeHit;
   const sn = Math.sin(a.yaw),
     cs = Math.cos(a.yaw);
-  const radius = 0.18,
+  const radius = road.city ? 0.18 : 0,
     half = h.halfWidth - radius,
     len = h.halfLength - radius;
-  const inset = road.city ? 1.1001 : 1.329;
+  const inset = road.city ? 1.1001 : 0;
   const end = road.city && !exits ? exitRadius - 0.001 : Infinity;
   for (let iter = 0; iter < 16; iter++) {
     let gap = clearance(road, a.x, a.s) - inset;
     const ramp = end - Math.max(Math.abs(a.x), Math.abs(a.s));
-    if (gap > (len > 2.5 ? 4.5 : 2.65) && ramp >= 0) break;
+    if (gap > (road.city ? (len > 2.5 ? 4.5 : 2.65) : Math.hypot(half, len) * 1.6) && ramp >= 0) break;
     let right = 0,
       front = 0;
     // A sharp wedge between two streets can alternate between two contact
     // normals. Reserve the last iterations for the centre constraint.
-    for (let i = 0; iter < 14 && i < 9; i++) {
+    if (!road.city) ({ gap, right, front } = highwayFootprint(road, a, half, len, sn, cs));
+    for (let i = 0; road.city && iter < 14 && i < 9; i++) {
       if (i === 4) continue;
       const u = ((i % 3) - 1) * half,
         f = (Math.floor(i / 3) - 1) * len;

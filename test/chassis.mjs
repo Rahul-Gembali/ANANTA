@@ -97,17 +97,17 @@ test("bend speed control yields to manual steering and can be disabled independe
   const sample = (o, input) => {
     const p = initial(r);
     p.v = 76;
-    return run(p, 1, input, o, r);
+    return run(p, 1, input, { assist: 60, bendAssist: true, ...o }, r);
   };
   assert.ok(sample({}, { gas: 1 }).bendBrake > 0);
   assert.equal(sample({ bendAssist: false }, { gas: 1 }).bendBrake, 0);
   assert.equal(sample({ assist: 0 }, { gas: 1 }).bendBrake, 0);
   assert.equal(sample({}, { turn: 0.42, gas: 1 }).bendBrake, 0);
 });
-test("default assistance completes the five-minute solo Grand Tour in both modes without a hit", () => {
+test("optional assistance completes the five-minute solo Grand Tour in both modes without a hit", () => {
   for (const physics of ["Arcade", "Semi-realistic"]) {
     const r = new Road(6),
-      p = run(initial(r), 30000, { gas: 1 }, { physics }, r);
+      p = run(initial(r), 30000, { gas: 1 }, { physics, assist: 60, bendAssist: true }, r);
     assert.ok(p.s > 11000 && p.hit === null && p.damage === 0);
   }
 });
