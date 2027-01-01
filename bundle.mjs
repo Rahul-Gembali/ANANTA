@@ -49,13 +49,25 @@ doc +=
   "\n<!-- " +
   fs.readFileSync("ASSETS.md", "utf8").replaceAll("--", "—") +
   " -->";
-doc = doc.replace(
+const withSize = (html) => html.replace(
   'name="game-bytes" content="0000000000"',
   'name="game-bytes" content="' +
-    String(Buffer.byteLength(doc)).padStart(10, "0") +
+    String(Buffer.byteLength(html)).padStart(10, "0") +
     '"',
 );
-fs.writeFileSync("dist/ananta-arcade.html", doc);
+// The hosted game uses public icon files and a manifest for home-screen
+// installation. The downloadable HTML stays self-contained without a manifest
+// or relative icon requests.
+const portable = doc
+  .replace(/<link rel="manifest"[^>]*>/, "")
+  .replace(/href="(?:\.\/|\/)?branding\/([^"]+)"/g, (_, name) => {
+    const mime = name.endsWith(".svg") ? "image/svg+xml" : "image/png";
+    return 'href="data:' + mime + ';base64,' +
+      fs.readFileSync("dist/branding/" + name).toString("base64") + '"';
+  });
+fs.writeFileSync("dist/ananta-arcade.html", withSize(portable));
 fs.mkdirSync("docs", { recursive: true });
-fs.writeFileSync("docs/index.html", doc);
+fs.writeFileSync("docs/index.html", withSize(doc));
+fs.cpSync("dist/branding", "docs/branding", { recursive: true });
+fs.copyFileSync("dist/manifest.webmanifest", "docs/manifest.webmanifest");
 fs.writeFileSync("docs/.nojekyll", "");

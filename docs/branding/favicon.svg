@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Ananta Arcade</title>
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="34%" r="88%">
+      <stop offset="0" stop-color="#263545"/>
+      <stop offset="1" stop-color="#0c121a"/>
+    </radialGradient>
+    <linearGradient id="orange" x1="0" y1="0" x2=".24" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#ff9652"/>
+      <stop offset="1" stop-color="#ff612b"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- The existing garage mark: three ascending racing stripes. The mark
+       fits inside the central 80% circle used by Android maskable icons. -->
+  <g transform="translate(256 256) scale(.90) translate(-256 -256)" fill="url(#orange)">
+    <path d="M91 356 150 356 201 237 142 237Z"/>
+    <path d="M170 356 229 356 305 177 246 177Z"/>
+    <path d="M249 356 308 356 409 117 350 117Z"/>
+  </g>
+</svg>
