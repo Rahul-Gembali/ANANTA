@@ -21,3 +21,26 @@ jobs:
         with:
           name: ananta-arcade-preview
           path: dist/
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: python -m pip install playwright && python -m playwright install --with-deps chromium
+      - name: Check city exit in Chromium
+        run: |
+          npm run dev > /tmp/ananta-vite.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:5173/ >/dev/null && break; sleep 1; done
+          python test/route-transition.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: city-exit-screenshot
+          path: route-transition.png
