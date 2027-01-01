@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { railClearance } from "../src/rail.ts";
 import assert from "node:assert/strict";
 import * as T from "three/webgpu";
 import { initial, drive, Road, defaults, impact } from "../src/drive.ts";
@@ -63,13 +64,16 @@ test("repeated severe impacts stay bounded and a repair restores source geometry
   assert.deepEqual(m.geometry.attributes.normal.array, normals);
 });
 test("a shallow guardrail scrape preserves forward speed and avoids false frontal damage", () => {
-  const road = new Road(0),
-    p = initial(road);
-  p.x = road.x(0) + 8.549;
+  const road = new Road(0);
+  // Use a straight rail to isolate a shallow side scrape from corner geometry.
+  road.x = () => 0;
+  const p = initial(road);
+  p.x = railClearance - playerHulls[0].halfWidth - 0.001;
   p.v = 34;
   p.side = 1;
   drive(p, road, defaults, noInput, 0.01);
-  assert.ok(p.v > 33 && p.damage === 0 && p.s > 0 && road.inside(p.x, p.s));
+  assert.ok(p.v > 33 && p.damage === 0 && p.s > 0 && p.side < 1);
+  assert.ok(p.x + playerHulls[0].halfWidth <= railClearance + 0.003);
 });
 test("a square city wall strike rebounds without a pitch flip", () => {
   const p = at(40, 8.88, 32);

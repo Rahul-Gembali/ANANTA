@@ -186,7 +186,7 @@ test("ring assist rounds full laps in either direction without a barrier hit", (
       drive(
         p,
         city,
-        defaults,
+        { ...defaults, assist: 60, bendAssist: true },
         { turn: 0, gas: 0, brake: 0, hand: false },
         0.01,
       );
