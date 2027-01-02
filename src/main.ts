@@ -16,6 +16,8 @@ import { batchView } from "./visibility";
 import { subdivisions } from "./contacts.ts";
 import { cityExitAt, cityRecovery } from "./districts.ts";
 import { manualSteering } from "./preferences.ts";
+import { TouchWheel, TiltSteering, normalizeSteering } from "./mobileSteering.ts";
+import { prepareOffline } from "./offline.ts";
 import { beginRouteTransition, advanceRouteTransition, type RouteTransition } from "./routeTransition.ts";
 import { fragments } from "./fragments";
 import { skidMarks } from "./skids";
@@ -58,7 +60,8 @@ import { sound } from "./sound";
 import { $, dialog, interfaceFor, notify, views } from "./ui";
 import { instruments } from "./instruments";
 const canvas = $("#view") as HTMLCanvasElement;
-const saved = "ananta-arcade-1";
+// GitHub Pages shares an origin with the competition edition. Keep prefs separate.
+const saved = "ananta-standalone-1";
 function read(key) {
   try {
     return JSON.parse(localStorage.getItem(key)) || {};
@@ -73,6 +76,7 @@ if (!Array.isArray(o.paint) || !routes[o.route] || !cars[o.car])
 const lastHighway = o.route === 3 ? 0 : o.route;
 o.route = 3;
 function migratePaint() {
+  o.steer = normalizeSteering(o.steer);
   if (!validTrip(o.tripPlan)) o.tripPlan = fresh().tripPlan;
   o.customPaint = cars.map((_, i) =>
     /^#[0-9a-f]{6}$/i.test(o.customPaint?.[i]) ? o.customPaint[i] : "",
@@ -208,11 +212,49 @@ async function run() {
     drag = 0,
     tilt = 0,
     zoom = 1,
-    tiltAxis = 0,
     lastLook = 0;
   const held = new Set<string>(),
     fingers = new Map<number, { x: number; y: number }>(),
     touchKeys = new Map<number, string>();
+  const mobileWheel = new TouchWheel(), tiltSteering = new TiltSteering();
+  const wheelButton = $("#steering-wheel") as HTMLButtonElement;
+  const wheelRim = $("#wheel-rim");
+  const wheelVisual = () => wheelRim.style.setProperty("--wheel-angle", mobileWheel.angle + "deg");
+  let tiltPermission = false;
+  const displayAngle = () => screen.orientation?.angle ?? Number((window as any).orientation || 0);
+  function tiltMessage() {
+    if (tiltSteering.ready) return "Tilt ready";
+    if (!("DeviceOrientationEvent" in window)) return "No motion sensor • use arrows";
+    return "Use arrows or enable tilt";
+  }
+  function resetSteering() {
+    mobileWheel.reset();
+    wheelVisual();
+    tiltSteering.reset();
+    ui.tiltStatus(false, tiltMessage());
+  }
+  async function centerTilt() {
+    if (o.steer !== "Tilt") return;
+    const sensor = (window as any).DeviceOrientationEvent;
+    if (!sensor) {
+      ui.tiltStatus(false, "No motion sensor • use arrows");
+      return;
+    }
+    if (typeof sensor.requestPermission === "function" && !tiltPermission && !tiltSteering.ready) {
+      try {
+        tiltPermission = await sensor.requestPermission() === "granted";
+      } catch { tiltPermission = false; }
+      if (!tiltPermission) {
+        tiltSteering.reset();
+        ui.tiltStatus(false, "Motion denied • use arrows");
+        notify("Tilt permission denied. Arrow controls remain available.");
+        return;
+      }
+    }
+    tiltSteering.center();
+    ui.tiltStatus(tiltSteering.ready, tiltSteering.ready ? "Tilt centered" : "Waiting for motion • use arrows");
+    if (tiltSteering.ready) notify("Tilt centered");
+  }
   const touch = matchMedia("(pointer:coarse)").matches;
   let height = 0,
     width = 0,
@@ -248,6 +290,9 @@ async function run() {
     held.clear();
     touchKeys.clear();
     fingers.clear();
+    mobileWheel.reset();
+    wheelVisual();
+    tiltSteering.center();
     document
       .querySelectorAll(".pressed")
       .forEach((b) => b.classList.remove("pressed"));
@@ -427,6 +472,7 @@ async function run() {
   function act(a) {
     lastFrame = "";
     audio.start();
+    if (a === "centerTilt") { void centerTilt(); return; }
     if (a === "close" && dialog.open && pageName === "brief") a = "events";
     if (a.startsWith("brief-")) {
       const id = a.slice(6) as Kind;
@@ -639,6 +685,7 @@ async function run() {
       }
       Object.assign(o, next);
       migratePaint();
+      resetSteering();
       rebuild();
       setMode(play);
       notify(a === "default" ? "Defaults restored" : "Preset applied");
@@ -699,26 +746,21 @@ async function run() {
             ":" +
             String(Math.floor(o.time * 60 + 0.00001) % 60).padStart(2, "0")
           : field.value;
-    if (
-      k === "steer" &&
-      o.steer === "Tilt" &&
-      (window as any).DeviceOrientationEvent?.requestPermission
-    )
-      (window as any).DeviceOrientationEvent.requestPermission().catch(() => {
-        o.steer = "Buttons";
-        persist();
-      });
+    if (k === "steer") {
+      o.steer = normalizeSteering(o.steer);
+      clear();
+      resetSteering();
+    }
     ui.draw(play);
     persist();
   });
   window.addEventListener("deviceorientation", (e) => {
-    tiltAxis = clamp(
-      (innerWidth > innerHeight
-        ? (screen.orientation?.angle === 270 ? -1 : 1) * e.beta
-        : e.gamma) / 27,
-      -1,
-      1,
-    );
+    if (o.steer !== "Tilt" || document.hidden) return;
+    if (tiltSteering.sample(e.beta, e.gamma, displayAngle()))
+      ui.tiltStatus(true, "Tilt ready");
+  });
+  screen.orientation?.addEventListener("change", () => {
+    if (o.steer === "Tilt") resetSteering();
   });
   window.addEventListener("keydown", (e) => {
     if (dialog.open || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -793,6 +835,21 @@ async function run() {
       el.classList.remove("pressed");
     };
   });
+  wheelButton.onpointerdown = (e) => {
+    if (!play || dialog.open || o.steer !== "Wheel") return;
+    const r = wheelButton.getBoundingClientRect();
+    if (mobileWheel.begin(e.pointerId, e.clientX, e.clientY,
+      r.left + r.width / 2, r.top + r.height / 2, r.width / 2)) {
+      e.preventDefault();
+      wheelButton.setPointerCapture(e.pointerId);
+    }
+  };
+  wheelButton.onpointermove = (e) => {
+    mobileWheel.move(e.pointerId, e.clientX, e.clientY);
+    wheelVisual();
+  };
+  wheelButton.onpointerup = wheelButton.onpointercancel =
+    wheelButton.onlostpointercapture = (e) => mobileWheel.end(e.pointerId);
   canvas.onpointerdown = (e) => {
     canvas.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -921,6 +978,9 @@ async function run() {
         cascades: o.cascades && !(touch && o.quality === "Auto"),
         shadows: o.shadows && !low,
       };
+    const wheelAxis = mobileWheel.step(dt);
+    const tiltAxis = tiltSteering.step(dt);
+    if (o.steer === "Wheel") wheelVisual();
     const input = {
       gas: +down("KeyW", "ArrowUp", "KeyI") || pad.gas,
       brake: +down("KeyS", "ArrowDown", "KeyK") || pad.brake,
@@ -928,7 +988,7 @@ async function run() {
       turn:
         +down("KeyD", "ArrowRight") - +down("KeyA", "ArrowLeft") ||
         pad.turn ||
-        (o.steer === "Tilt" ? tiltAxis : 0),
+        (o.steer === "Wheel" ? wheelAxis : o.steer === "Tilt" ? tiltAxis : 0),
     };
     if (active) {
       t += dt;
@@ -1299,6 +1359,8 @@ async function run() {
       tilt,
       zoom,
       crossing,
+      mobileWheel,
+      tiltSteering,
       cam,
       land,
       fleet,
@@ -1319,6 +1381,7 @@ function fail(msg) {
 window.addEventListener("error", (e) => {
   if (!$("#load").hidden) fail(e.message);
 });
+void prepareOffline();
 run().catch((e) => {
   console.error(e);
   fail(e.message);

@@ -13,7 +13,7 @@ with sync_playwright() as pw:
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.add_init_script("""
-        localStorage.setItem('ananta-arcade-1',JSON.stringify({quality:'Low',solo:true,seed:23}))
+        localStorage.setItem('ananta-standalone-1',JSON.stringify({quality:'Low',solo:true,seed:23}))
         window.requestAnimationFrame=f=>window.nextFrame=f
         window.step=()=>window.nextFrame(performance.now()+100)
         window.act=a=>document.querySelector('[data-act="'+a+'"]').click()
@@ -58,7 +58,7 @@ with sync_playwright() as pw:
     assert sim("return run.finished && run.splits.length===3 && run.penalty===0")
     assert page.locator(".raceResult").is_visible()
     shot("finish")
-    best = sim("return +localStorage.getItem('ananta-event-1-rally-23')")
+    best = sim("return +localStorage.getItem('ananta-standalone-event-1-rally-23')")
     assert best and best == sim("return run.score")
     frame("act('retryEvent')")
     assert sim("return !run.started && !run.hits && !run.elapsed && road.id===3")

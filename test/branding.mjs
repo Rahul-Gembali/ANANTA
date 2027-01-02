@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const live = "https://rahul-gembali.github.io/ananta-arcade/";
+const live = "https://rahul-gembali.github.io/ANANTA/";
 const manifest = JSON.parse(readFileSync("public/manifest.webmanifest", "utf8"));
 function sizes(name) {
   const data = readFileSync(join("public/branding", name));
@@ -28,8 +28,8 @@ function jpegSize(data) {
 test("app manifest loads under a GitHub Pages repository path and launcher icons are square", () => {
   const url = new URL("manifest.webmanifest", live);
   for (const key of ["id", "start_url", "scope"]) assert.equal(new URL(manifest[key], url).href, live);
-  assert.equal(manifest.name, "Ananta Arcade");
-  assert.equal(manifest.short_name, "Ananta");
+  assert.equal(manifest.name, "ANANTA");
+  assert.equal(manifest.short_name, "ANANTA");
   assert.equal(manifest.display, "standalone");
   for (const icon of manifest.icons) {
     const size = Number(icon.sizes.split("x")[0]);

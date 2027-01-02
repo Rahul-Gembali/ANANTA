@@ -151,7 +151,7 @@ export const displayScore = (c: Course, n: number) =>
 export const medal = (c: Course, n: number) =>
   c.targets.filter((t) => (c.timed ? n <= t : n >= t)).length;
 export const recordKey = (c: Course) =>
-  "ananta-event-1-" + c.id + "-" + (c.day || c.seed);
+  "ananta-standalone-event-1-" + c.id + "-" + (c.day || c.seed);
 export function improvement(c: Course, n: number, previous: number | null) {
   return previous === null || (c.timed ? n < previous : n > previous);
 }

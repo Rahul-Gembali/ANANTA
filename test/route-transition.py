@@ -13,7 +13,7 @@ with sync_playwright() as pw:
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.add_init_script("""
-      localStorage.setItem("ananta-arcade-1", JSON.stringify({
+      localStorage.setItem("ananta-standalone-1", JSON.stringify({
         quality:"Low", solo:true, shadows:false, reflect:false, planar:false,
         roadMirror:false, clouds:false, bloom:false, rays:false, blur:false,
         mirror:false, orbitReset:false, assist:60, bendAssist:true

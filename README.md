@@ -1,6 +1,6 @@
 # Ananta Arcade
 
-**[Play Ananta Arcade on GitHub Pages](https://rahul-gembali.github.io/ananta-arcade/)**
+**[Play Ananta Arcade on GitHub Pages](https://rahul-gembali.github.io/ANANTA/)**
 
 A browser driving game with an original Indian-inspired city, five road environments and a mixed Grand Tour. The game combines five playable cars, six textured traffic cars, buses, trucks, motorcycles and rickshaws, photographed materials, skies and foliage with procedural architecture, roads and synthesized engine audio. See [asset sources and licences](ASSETS.md). The game needs no sign-in, remote models, Blender installation or API key.
 
@@ -154,3 +154,21 @@ Low and reduced Auto quality skip cascades, road parallax, sun shafts, motion bl
 ## GitHub Pages
 
 The published site uses the `docs` directory on `main`. Run `npm ci`, `npm test` and `npm run build` before committing changes. The build regenerates `docs/index.html` with scripts, styles and fonts embedded. Commit the updated file alongside the source. The `.nojekyll` file keeps the static output intact.
+
+## Install and play offline
+
+ANANTA is the independent development edition of Ananta Arcade; the competition
+submission remains in its original repository. Open the new link above while
+connected. In Settings, wait for **Offline play · Ready to play offline**, then
+install the app through Chrome or use Add to Home screen. The service worker
+stores the complete single-player build and icon assets on the device. Open the
+installed app again without internet; multiplayer is not included in offline
+play. Reconnect to receive updated builds. Browser storage clearing/eviction may
+require loading the game online again. This edition's preferences and challenge
+records use separate storage keys.
+
+Under Settings → Driving → Steering control, choose **Buttons**, **Wheel**
+(drag the rim or hub and release to recenter) or **Tilt** (calibrate using CENTER
+TILT and grant motion permission where required). Tilt uses the current
+orientation and leaves arrow controls available when the sensor is unavailable.
+Automatic steering and bend braking are off on the first launch.

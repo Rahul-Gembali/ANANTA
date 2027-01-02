@@ -1,3 +1,4 @@
+import { offlineStatus } from "./offline.ts";
 import { menu, brief } from "./challengeUI";
 import type { Challenge, Course } from "./challenges.ts";
 import { highways, clock, Trip, itinerary, type Leg } from "./trip.ts";
@@ -54,11 +55,26 @@ export function interfaceFor(
   $("[data-act=next]").innerHTML = icon("right");
   $("[data-act=drive]").innerHTML = "Free drive" + icon("arrow");
   $("#turn").innerHTML =
-    '<button aria-label="Steer left" data-key="KeyA">' +
+    '<div id="tilt-controls" hidden><button data-act="centerTilt" aria-label="Calibrate or enable tilt steering">CENTER TILT</button><span id="tilt-state" role="status">Waiting for sensor</span></div>' +
+    '<div id="turn-buttons"><button aria-label="Steer left" data-key="KeyA">' +
     icon("left") +
     '</button><button aria-label="Steer right" data-key="KeyD">' +
     icon("right") +
-    "</button>";
+    '</button></div>' +
+    '<div id="wheel-controls" hidden><button id="steering-wheel" type="button" aria-label="Virtual steering wheel: drag clockwise to steer right, counterclockwise to steer left">' +
+    '<svg id="wheel-rim" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="48" fill="#101823bb" stroke="#364353" stroke-width="15"/><circle cx="60" cy="60" r="48" fill="none" stroke="#f1f4f7" stroke-opacity=".86" stroke-width="5"/><path d="M20 53 49 56M100 53 71 56M60 71V101" stroke="#9ca9b9" stroke-width="11"/><circle cx="60" cy="60" r="13" fill="#121b26" stroke="#d7dfe8" stroke-width="2.6"/><path d="M55 13H65" stroke="#ff612b" stroke-width="7" /></svg></button></div>';
+  let tiltReady = false;
+  function syncSteering() {
+    document.body.dataset.steering = o.steer;
+    $("#turn-buttons").hidden = o.steer === "Wheel" || (o.steer === "Tilt" && tiltReady);
+    $("#wheel-controls").hidden = o.steer !== "Wheel";
+    $("#tilt-controls").hidden = o.steer !== "Tilt";
+  }
+  function tiltStatus(ready: boolean, message: string) {
+    tiltReady = ready;
+    $("#tilt-state").textContent = message;
+    syncSteering();
+  }
   $("#pedal").innerHTML =
     '<button data-key="Space">E-BRK</button><button data-key="KeyS">BRAKE</button><button data-key="KeyW">GAS</button>';
   function draw(play) {
@@ -67,6 +83,7 @@ export function interfaceFor(
     $("#hud").hidden = !play;
     document.body.classList.toggle("play", play);
     document.body.style.setProperty("--size", String(o.touchSize / 100));
+    syncSteering();
     $("#type").textContent = car.type;
     $("#index").textContent = "0" + (o.car + 1) + " / 0" + cars.length;
     $("#car").textContent = car.name;
@@ -359,6 +376,7 @@ export function interfaceFor(
       html +=
         row("Solo drive · only my car", "solo") +
         row("Performance meter", "stats") +
+        '<div class="offline-row"><b>Offline play</b><span id="offline-status" role="status">' + offlineStatus() + "</span></div>" +
         "<h4>Driving</h4>" +
         row("Handling", "physics", ["Arcade", "Semi-realistic"]) +
         row("Brake + turn to drift", "brakeDrift") +
@@ -377,7 +395,8 @@ export function interfaceFor(
         "<p>Crash physics off lets you drive through traffic. Road edges still keep you on the route. Turn off vehicle damage to hide dents and prevent new ones. Repair clears existing damage.</p>" +
         row("Automatic lights", "autoLights") +
         row("Touch control size", "touchSize", null, 75, 110) +
-        row("Steering input", "steer", ["Buttons", "Tilt"]) +
+        row("Steering control", "steer", ["Buttons", "Wheel", "Tilt"]) +
+        "<p>Wheel: drag the steering wheel and release to center it. Tilt: hold the device comfortably, tap Center Tilt to calibrate or enable the sensor, then tilt left or right. Arrow buttons remain available if tilt is unsupported.</p>" +
         "<h4>Bodywork</h4>" +
         '<label>Custom paint<input type="color" id="customPaint" value="' +
         (o.customPaint[o.car] || cars[o.car].colors[o.paint[o.car]]) +
@@ -425,7 +444,7 @@ export function interfaceFor(
         b("save", "Save current preset") +
         b("restore", "Load saved preset") +
         b("default", "Reset preferences") +
-        `<h4>Asset credits</h4><p>Vayu GT adapts <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept" target="_blank" rel="noopener">Car Concept</a> by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Simplified body with replacement materials and wheels. Two sports cars and six traffic models come from Mint. Temple wheels use a cropped <a href="https://commons.wikimedia.org/wiki/File:Konark_Sun_Temple_Wheel.jpg" target="_blank" rel="noopener">Konark photograph</a> by Amartyabag, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Scenery uses Poly Haven assets. <a href="https://github.com/Rahul-Gembali/ananta-arcade/blob/main/ASSETS.md" target="_blank" rel="noopener">Full credits</a></p>` +
+        `<h4>Asset credits</h4><p>Vayu GT adapts <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept" target="_blank" rel="noopener">Car Concept</a> by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Simplified body with replacement materials and wheels. Two sports cars and six traffic models come from Mint. Temple wheels use a cropped <a href="https://commons.wikimedia.org/wiki/File:Konark_Sun_Temple_Wheel.jpg" target="_blank" rel="noopener">Konark photograph</a> by Amartyabag, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Scenery uses Poly Haven assets. <a href="https://github.com/Rahul-Gembali/ANANTA/blob/main/ASSETS.md" target="_blank" rel="noopener">Full credits</a></p>` +
         b("close", "Done", "primary");
     if (page === "keys")
       html +=
@@ -451,7 +470,7 @@ export function interfaceFor(
               '<div class="keys">' + v[0] + "<kbd>" + v[1] + "</kbd></div>",
           )
           .join("") +
-        "<p>At 30 km/h or faster, steer and tap BRAKE to drift. Switch to GAS to hold the slide, or steer the other way to straighten. E-BRK gives a sharper slide.</p><p>On touchscreens, hold GAS or BRAKE and steer with the arrows. Drag the view to orbit. Pinch to zoom. Hold BRAKE after stopping to reverse. Every city street reaches the outer ring. Take the north exit for your last highway, east for Western Ghats, south for Grand Tour or west for Konkan Coast.</p><p>Standard gamepad · triggers for pedals, left stick to steer, A to start or cycle camera, X for handbrake, B to recover and Start to pause.</p>";
+        "<p>At 30 km/h or faster, steer and tap BRAKE to drift. Switch to GAS to hold the slide, or steer the other way to straighten. E-BRK gives a sharper slide.</p><p>On touchscreens, hold GAS or BRAKE and steer with arrows, the virtual wheel or calibrated tilt. Choose your steering control in Settings. Drag the view to orbit. Pinch to zoom. Hold BRAKE after stopping to reverse. Every city street reaches the outer ring. Take the north exit for your last highway, east for Western Ghats, south for Grand Tour or west for Konkan Coast.</p><p>Standard gamepad · triggers for pedals, left stick to steer, A to start or cycle camera, X for handbrake, B to recover and Start to pause.</p>";
     $("#panel").innerHTML = html;
     if (page === "events")
       ($("#rallyArt") as HTMLImageElement).src = (
@@ -469,7 +488,7 @@ export function interfaceFor(
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
   }
-  return { draw, show };
+  return { draw, show, tiltStatus };
 }
 export const views = [
   "Chase",

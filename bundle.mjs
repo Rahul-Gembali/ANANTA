@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { createHash } from "node:crypto";
 const read = (p) => fs.readFileSync("dist/" + p, "utf8");
 let modulePath;
 let doc = read("index.html")
@@ -67,7 +68,16 @@ const portable = doc
   });
 fs.writeFileSync("dist/ananta-arcade.html", withSize(portable));
 fs.mkdirSync("docs", { recursive: true });
-fs.writeFileSync("docs/index.html", withSize(doc));
+const hosted = withSize(doc.replace("</head>",
+  '    <meta name="ananta-offline" content="1" />\n  </head>'));
+fs.writeFileSync("docs/index.html", hosted);
 fs.cpSync("dist/branding", "docs/branding", { recursive: true });
 fs.copyFileSync("dist/manifest.webmanifest", "docs/manifest.webmanifest");
+const worker = fs.readFileSync("tools/offline-worker.js", "utf8");
+const fingerprint = createHash("sha256").update(hosted).update(worker)
+  .update(fs.readFileSync("docs/manifest.webmanifest"));
+for (const name of fs.readdirSync("docs/branding").sort())
+  fingerprint.update(name).update(fs.readFileSync("docs/branding/" + name));
+fs.writeFileSync("docs/sw.js", worker.replace("__ANANTA_CACHE_VERSION__",
+  fingerprint.digest("hex").slice(0, 20)));
 fs.writeFileSync("docs/.nojekyll", "");

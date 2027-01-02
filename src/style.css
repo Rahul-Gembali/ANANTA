@@ -1300,3 +1300,45 @@ body.studio :is(nav, #meter, #hud, #fx) {
   border-radius: 9px;
   user-select: text;
 }
+
+/* Mobile analog steering controls. Keep the wheel separate from the pedals
+   and from camera touch gestures; the marker rotates with actual wheel input. */
+#turn-buttons, #wheel-controls { display: flex; gap: 9px; align-items: end; }
+#turn { flex-direction: column; align-items: flex-start; }
+#tilt-controls { display: flex; align-items: flex-start; flex-direction: column; gap: 5px; }
+#touch #tilt-controls button {
+  font-size: 10px; width: 118px; height: 34px; padding: 6px;
+  background: #0a101dde;
+}
+#tilt-state {
+  max-width: 135px; font-size: 10px; color: #e2eaf3;
+  text-shadow: 0 1px 4px #000; line-height: 1.25;
+}
+#touch #steering-wheel {
+  pointer-events: auto; touch-action: none; width: calc(var(--size, 1) * clamp(100px, 25vw, 150px));
+  height: calc(var(--size, 1) * clamp(100px, 25vw, 150px));
+  border-radius: 50%; background: #101824a8; padding: 4px; border-color: #ffffff55;
+  backdrop-filter: none; box-shadow: 0 8px 20px #0006;
+}
+#touch #wheel-rim {
+  width: 100%; height: 100%; display: block; flex: 1;
+  transform: rotate(var(--wheel-angle, 0deg)); pointer-events: none;
+}
+body.play[data-steering="Wheel"] #touch, body.play[data-steering="Tilt"] #touch { display: block; }
+body.play[data-steering="Wheel"] #touch > div, body.play[data-steering="Tilt"] #touch > div {
+  display: flex; position: absolute; bottom: 5%; gap: 7px;
+}
+body.play[data-steering="Wheel"] #turn, body.play[data-steering="Tilt"] #turn { left: 3%; }
+body.play[data-steering="Wheel"] #pedal, body.play[data-steering="Tilt"] #pedal { right: 3%; }
+@media (min-width: 851px) and (pointer: fine) {
+  body.play:is([data-steering="Wheel"],[data-steering="Tilt"]) #pedal button { width: 76px; height: 86px; }
+}
+@media (max-width: 720px) {
+  #turn-buttons { gap: 5px; }
+  #touch #steering-wheel { width: calc(var(--size, 1) * clamp(84px, 27vw, 128px)); height: calc(var(--size, 1) * clamp(84px, 27vw, 128px)); }
+}
+@media (orientation: landscape) and (max-height: 420px) {
+  #touch #steering-wheel { width: calc(var(--size, 1) * 100px); height: calc(var(--size, 1) * 100px); }
+}
+.offline-row { display:flex; justify-content:space-between; align-items:center; gap:14px; padding: 14px 0; border-bottom: 1px solid #ffffff24; font-size: 13px; }
+.offline-row span { color:#9fe6bf; text-align:right; font-size:12px; }

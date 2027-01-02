@@ -13,8 +13,8 @@ with sync_playwright() as pw:
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.add_init_script("""
-        if(!localStorage.getItem("ananta-arcade-1"))
-          localStorage.setItem("ananta-arcade-1", JSON.stringify({car:0, paint:[1,2,0], route:5}));
+        if(!localStorage.getItem("ananta-standalone-1"))
+          localStorage.setItem("ananta-standalone-1", JSON.stringify({car:0, paint:[1,2,0], route:5}));
     """)
     page.goto(Path("docs/index.html").resolve().as_uri()+"?webgl")
     page.wait_for_selector("#load",state="hidden")

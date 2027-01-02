@@ -58,7 +58,7 @@ export function link(changed: () => void) {
   function nearby(key: string, hosting: boolean) {
     close();
     host = hosting;
-    local = new BroadcastChannel("ananta-" + key);
+    local = new BroadcastChannel("ananta-standalone-" + key);
     local.onmessage = (e) => {
       if (e.data === "leave") {
         close();
