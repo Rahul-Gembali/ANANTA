@@ -1,4 +1,5 @@
 import { offlineStatus } from "./offline.ts";
+import wheelArt from "./controls/steering-wheel.webp?inline";
 import { menu, brief } from "./challengeUI";
 import type { Challenge, Course } from "./challenges.ts";
 import { highways, clock, Trip, itinerary, type Leg } from "./trip.ts";
@@ -62,7 +63,7 @@ export function interfaceFor(
     icon("right") +
     '</button></div>' +
     '<div id="wheel-controls" hidden><button id="steering-wheel" type="button" aria-label="Virtual steering wheel: drag clockwise to steer right, counterclockwise to steer left">' +
-    '<svg id="wheel-rim" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="48" fill="#101823bb" stroke="#364353" stroke-width="15"/><circle cx="60" cy="60" r="48" fill="none" stroke="#f1f4f7" stroke-opacity=".86" stroke-width="5"/><path d="M20 53 49 56M100 53 71 56M60 71V101" stroke="#9ca9b9" stroke-width="11"/><circle cx="60" cy="60" r="13" fill="#121b26" stroke="#d7dfe8" stroke-width="2.6"/><path d="M55 13H65" stroke="#ff612b" stroke-width="7" /></svg></button></div>';
+    '<img id="wheel-rim" src="' + wheelArt + '" alt="" draggable="false" aria-hidden="true"></button></div>';
   let tiltReady = false;
   function syncSteering() {
     document.body.dataset.steering = o.steer;
@@ -396,7 +397,7 @@ export function interfaceFor(
         row("Automatic lights", "autoLights") +
         row("Touch control size", "touchSize", null, 75, 110) +
         row("Steering control", "steer", ["Buttons", "Wheel", "Tilt"]) +
-        "<p>Wheel: drag the steering wheel and release to center it. Tilt: hold the device comfortably, tap Center Tilt to calibrate or enable the sensor, then tilt left or right. Arrow buttons remain available if tilt is unsupported.</p>" +
+        "<p>Wheel: rotate the leather wheel by its rim or drag its center horizontally. Turn up to half a revolution either way. Release for a smooth return to center, faster while moving. Tilt: hold the device comfortably, tap Center Tilt to calibrate or enable the sensor, then tilt left or right. Arrow buttons remain available if tilt is unsupported.</p>" +
         "<h4>Bodywork</h4>" +
         '<label>Custom paint<input type="color" id="customPaint" value="' +
         (o.customPaint[o.car] || cars[o.car].colors[o.paint[o.car]]) +

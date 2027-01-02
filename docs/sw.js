@@ -2,7 +2,7 @@
 // The first install succeeds only after the entire game and icons are cached.
 const scope = self.registration.scope;
 const prefix = "ananta-offline:" + scope + ":";
-const cacheName = prefix + "bdf278aadbc61a1615fe";
+const cacheName = prefix + "8e79feffee9521a9b032";
 const local = (path) => new URL(path, scope).href;
 const shell = local("index.html");
 const assets = [

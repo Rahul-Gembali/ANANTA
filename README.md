@@ -168,7 +168,7 @@ require loading the game online again. This edition's preferences and challenge
 records use separate storage keys.
 
 Under Settings → Driving → Steering control, choose **Buttons**, **Wheel**
-(drag the rim or hub and release to recenter) or **Tilt** (calibrate using CENTER
+(rotate the 360° lock-to-lock leather wheel by the rim or drag the hub horizontally, then release for speed-sensitive self-centering) or **Tilt** (calibrate using CENTER
 TILT and grant motion permission where required). Tilt uses the current
 orientation and leaves arrow controls available when the sensor is unavailable.
 Automatic steering and bend braking are off on the first launch.

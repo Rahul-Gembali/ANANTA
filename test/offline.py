@@ -57,15 +57,42 @@ with tempfile.TemporaryDirectory() as root:
         # Use genuine wheel pointer input and real accelerator input.
         assert page.locator('#wheel-controls').is_visible()
         assert not page.locator('#turn-buttons').is_visible()
+        assert page.evaluate("""async () => {
+          const image = document.querySelector('#wheel-rim');
+          await image.decode();
+          return image.naturalWidth === 640 && image.src.startsWith('data:image/webp');
+        }"""), "wheel artwork must be included offline"
         wheel = page.locator('#steering-wheel').bounding_box()
+        pedals = page.locator('#pedal').bounding_box()
+        assert wheel["x"] + wheel["width"] < pedals["x"], "steering and pedals overlap"
+        page.screenshot(path=os.environ.get("WHEEL_SCREENSHOT", "/tmp/ananta-wheel-test.png"))
         x,y = wheel["x"]+wheel["width"]/2,wheel["y"]+wheel["height"]/2
         r = wheel["width"]*0.35
         page.mouse.move(x,y-r)
         page.mouse.down()
         page.mouse.move(x+r,y,steps=5)
         assert page.evaluate("parseFloat(document.querySelector('#wheel-rim').style.getPropertyValue('--wheel-angle'))") > 25
+        before_release = page.evaluate("parseFloat(document.querySelector('#wheel-rim').style.getPropertyValue('--wheel-angle'))")
         page.mouse.up()
         page.evaluate("step()")
+        assert 0 < page.evaluate("parseFloat(document.querySelector('#wheel-rim').style.getPropertyValue('--wheel-angle'))") < before_release
+        # A real two-finger touch must preserve wheel ownership while the
+        # right thumb accelerates. Releasing the wheel leaves GAS held.
+        cdp = context.new_cdp_session(page)
+        gas = page.locator('[data-key=KeyW]').bounding_box()
+        gx, gy = gas["x"]+gas["width"]/2, gas["y"]+gas["height"]/2
+        def touches(kind, points):
+            cdp.send("Input.dispatchTouchEvent", {"type":kind,"touchPoints":points})
+        def pt(i, px, py):
+            return {"id":i,"x":px,"y":py}
+        touches("touchStart", [pt(1,x,y-r)])
+        touches("touchStart", [pt(1,x,y-r),pt(2,gx,gy)])
+        touches("touchMove", [pt(1,x-r,y),pt(2,gx,gy)])
+        assert page.locator('[data-key=KeyW]').evaluate("el => el.classList.contains('pressed')")
+        page.evaluate("step()")
+        assert int(page.locator("#kmh").inner_text()) > 0
+        touches("touchEnd", [])
+        assert not page.locator('[data-key=KeyW]').evaluate("el => el.classList.contains('pressed')")
         page.locator('[data-act=settings]').click(force=True)
         page.locator('[data-set=steer]').select_option("Tilt")
         page.get_by_role('button',name='Close',exact=True).click(force=True)

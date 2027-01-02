@@ -836,7 +836,7 @@ async function run() {
     };
   });
   wheelButton.onpointerdown = (e) => {
-    if (!play || dialog.open || o.steer !== "Wheel") return;
+    if (!play || dialog.open || o.steer !== "Wheel" || e.button !== 0) return;
     const r = wheelButton.getBoundingClientRect();
     if (mobileWheel.begin(e.pointerId, e.clientX, e.clientY,
       r.left + r.width / 2, r.top + r.height / 2, r.width / 2)) {
@@ -978,7 +978,7 @@ async function run() {
         cascades: o.cascades && !(touch && o.quality === "Auto"),
         shadows: o.shadows && !low,
       };
-    const wheelAxis = mobileWheel.step(dt);
+    const wheelAxis = mobileWheel.step(dt, p.v);
     const tiltAxis = tiltSteering.step(dt);
     if (o.steer === "Wheel") wheelVisual();
     const input = {

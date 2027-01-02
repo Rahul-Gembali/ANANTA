@@ -48,3 +48,7 @@ These assets are released under [CC0](https://polyhaven.com/license). Maps are r
 ## Runtime and typography
 
 Three.js, Meshoptimizer, fflate, Space Grotesk, Barlow Condensed and Noto Sans Devanagari licence texts are included in the licenses folder and in the portable build. The city layout, street art, auto-rickshaws, other two player vehicles and engine audio are generated in code.
+
+## Mobile steering wheel
+
+The original ANANTA virtual steering wheel is modeled and rendered from scratch by `tools/render-steering-wheel.py`. The transparent WebP is embedded in the game and requires no separate download or live 3D rendering.

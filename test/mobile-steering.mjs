@@ -18,28 +18,70 @@ test("wheel rotation steers clockwise, respects multi-touch ownership and return
   assert.equal(w.angle, 0);
   w.move(1, 100, 0);
   assert.equal(w.angle, 90);
-  assert.ok(w.step(.01) > .65);
+  assert.equal(w.step(.01), .5);
   w.move(1, 0, 100);
-  assert.equal(w.angle, 135);
+  assert.equal(w.angle, 180);
   w.end(2);
   assert.equal(w.pointer, 1);
   w.end(1);
   assert.equal(w.pointer, null);
   assert.ok(w.step(.05) < 1);
-  for (let i=0; i<60; i++) w.step(.016);
+  for (let i=0; i<100; i++) w.step(.016);
   assert.equal(w.angle, 0);
 });
 test("wheel hub drag is proportional and left turn crosses angular wrap without jumping", () => {
   const w = new TouchWheel();
   w.begin(1, 0, 0, 0, 0, 100);
   w.move(1, -50, 0);
-  assert.equal(w.angle, -55);
+  assert.equal(w.angle, -90);
   w.reset();
   w.begin(2, -100, 1, 0, 0, 100);
   w.move(2, -100, -1);
   assert.ok(w.angle > 0 && w.angle < 2);
   w.reset();
   assert.equal(w.step(.1), 0);
+});
+test("rim passes across the pivot and steering lock safely, with no angular jump", () => {
+  const w = new TouchWheel();
+  w.begin(1, 0, -100, 0, 0, 100);
+  w.move(1, 100, 0);
+  w.move(1, 0, 100);
+  w.move(1, -100, 0);
+  assert.equal(w.angle, TouchWheel.limit);
+  w.move(1, 0, 100);
+  assert.equal(w.angle, 90);
+  w.move(1, 0, 0);
+  w.move(1, 0, -100);
+  assert.equal(w.angle, 90);
+  w.move(1, 100, 0);
+  assert.equal(w.angle, TouchWheel.limit);
+});
+test("self-aligning spring is stable, speed-sensitive, and cancels on regrip", () => {
+  function released() {
+    const w = new TouchWheel();
+    w.begin(1, 0, 0, 0, 0, 100);
+    w.move(1, 100, 0);
+    w.end(1);
+    return w;
+  }
+  const slow = released(), fast = released(), split = released();
+  slow.step(.25, 0);
+  fast.step(.25, 30);
+  for (let i=0; i<25; i++) split.step(.01, 0);
+  assert.ok(fast.angle < slow.angle && fast.angle > 0);
+  assert.ok(Math.abs(slow.angle - split.angle) < .00001);
+  const before = slow.angle;
+  slow.begin(2, 0, -100, 0, 0, 100);
+  slow.step(.5, 30);
+  assert.equal(slow.angle, before);
+  slow.end(2);
+  let prev = slow.angle;
+  for (let i=0; i<150; i++) {
+    slow.step(.016, 20);
+    assert.ok(slow.angle <= prev && slow.angle >= 0);
+    prev = slow.angle;
+  }
+  assert.equal(slow.angle, 0);
 });
 test("tilt mapping handles all four screen orientations and invalid events", () => {
   assert.equal(screenTilt(31, 12, 0), 12);
